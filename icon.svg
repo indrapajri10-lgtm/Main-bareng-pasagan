@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e1b4b"/>
+      <stop offset="50%" stop-color="#312e81"/>
+      <stop offset="100%" stop-color="#4c1d95"/>
+    </linearGradient>
+    <linearGradient id="heartGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f472b6"/>
+      <stop offset="100%" stop-color="#fb7185"/>
+    </linearGradient>
+    <linearGradient id="blueChar" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#60a5fa"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+    <linearGradient id="pinkChar" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f9a8d4"/>
+      <stop offset="100%" stop-color="#db2777"/>
+    </linearGradient>
+  </defs>
+  <!-- Background -->
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Stars -->
+  <circle cx="96" cy="96" r="5" fill="#fef08a" opacity="0.9"/>
+  <circle cx="420" cy="88" r="6" fill="#fef08a" opacity="0.8"/>
+  <circle cx="150" cy="150" r="3" fill="#ffffff" opacity="0.7"/>
+  <circle cx="380" cy="160" r="4" fill="#ffffff" opacity="0.8"/>
+  <circle cx="256" cy="70" r="4" fill="#fbcfe8" opacity="0.9"/>
+  <!-- Floating Heart -->
+  <path d="M256 218 C256 218 196 178 196 138 C196 114 216 98 236 98 C247 98 253 105 256 112 C259 105 265 98 276 98 C296 98 316 114 316 138 C316 178 256 218 256 218 Z" fill="url(#heartGrad)"/>
+  <!-- Platform -->
+  <rect x="76" y="366" width="360" height="36" rx="18" fill="#10b981"/>
+  <rect x="76" y="366" width="360" height="12" rx="6" fill="#34d399"/>
+  <!-- Character 1: Awan (Blue) -->
+  <rect x="136" y="256" width="84" height="110" rx="28" fill="url(#blueChar)"/>
+  <circle cx="164" cy="300" r="8" fill="#ffffff"/>
+  <circle cx="192" cy="300" r="8" fill="#ffffff"/>
+  <circle cx="166" cy="300" r="4" fill="#0f172a"/>
+  <circle cx="194" cy="300" r="4" fill="#0f172a"/>
+  <path d="M168 324 Q178 334 188 324" stroke="#ffffff" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <!-- Character 2: Bintang (Pink) -->
+  <rect x="292" y="256" width="84" height="110" rx="28" fill="url(#pinkChar)"/>
+  <circle cx="320" cy="300" r="8" fill="#ffffff"/>
+  <circle cx="348" cy="300" r="8" fill="#ffffff"/>
+  <circle cx="322" cy="300" r="4" fill="#0f172a"/>
+  <circle cx="350" cy="300" r="4" fill="#0f172a"/>
+  <path d="M324 324 Q334 334 344 324" stroke="#ffffff" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <!-- Connecting Rope/Sparkle -->
+  <path d="M220 315 Q256 340 292 315" stroke="#fde047" stroke-width="6" stroke-dasharray="10 8" fill="none" stroke-linecap="round"/>
+</svg>
