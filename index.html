@@ -1,0 +1,3112 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Dua Hati Satu Jalan</title>
+
+    <!-- Integrasi PWA (Android & iOS) -->
+    <meta name="theme-color" content="#312e81">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Dua Hati">
+    <meta name="mobile-web-app-capable" content="yes">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="apple-touch-icon" href="./icon.svg">
+    <link rel="icon" type="image/svg+xml" href="./icon.svg">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        html, body {
+            font-family: 'Quicksand', sans-serif;
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #1e1b4b;
+            touch-action: none;
+        }
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(180deg, #1e1b4b 0%, #312e81 48%, #4c1d95 100%);
+            overflow: hidden;
+            padding-top: env(safe-area-inset-top);
+            padding-right: env(safe-area-inset-right);
+            padding-bottom: env(safe-area-inset-bottom);
+            padding-left: env(safe-area-inset-left);
+        }
+        .safe-hud {
+            top: max(0.5rem, env(safe-area-inset-top));
+            left: max(0.5rem, env(safe-area-inset-left));
+            right: max(0.5rem, env(safe-area-inset-right));
+        }
+        .safe-controls-mabar {
+            bottom: max(1rem, env(safe-area-inset-bottom));
+            left: max(1rem, env(safe-area-inset-left));
+            right: max(1rem, env(safe-area-inset-right));
+        }
+        .safe-controls-local {
+            bottom: max(0.75rem, env(safe-area-inset-bottom));
+            left: max(0.75rem, env(safe-area-inset-left));
+            right: max(0.75rem, env(safe-area-inset-right));
+        }
+        canvas#gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            background: transparent;
+            touch-action: none;
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.14);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            box-shadow: 0 12px 36px rgba(15, 10, 40, 0.45);
+        }
+        .touch-btn {
+            background: rgba(255, 255, 255, 0.22);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 2.5px solid rgba(255, 255, 255, 0.55);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+            transition: transform 0.06s ease, background 0.06s ease;
+            touch-action: none;
+            -webkit-tap-highlight-color: transparent;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: #fff;
+            position: relative;
+        }
+        .touch-btn::after {
+            content: '';
+            position: absolute;
+            inset: -14px;
+        }
+        .touch-btn.pressed {
+            transform: scale(0.88);
+            background: rgba(255, 255, 255, 0.55);
+        }
+        .p1-btn {
+            border-color: rgba(125, 211, 252, 0.95);
+            background: rgba(56, 189, 248, 0.3);
+        }
+        .p2-btn {
+            border-color: rgba(249, 168, 212, 0.95);
+            background: rgba(244, 114, 182, 0.3);
+        }
+        .swatch-btn {
+            width: 28px;
+            height: 28px;
+            border-radius: 9999px;
+            border: 2.5px solid rgba(255, 255, 255, 0.35);
+            transition: transform 0.1s ease, border-color 0.1s ease;
+            cursor: pointer;
+        }
+        .swatch-btn.active {
+            border-color: #fde047;
+            transform: scale(1.18);
+            box-shadow: 0 0 10px rgba(253, 224, 71, 0.65);
+        }
+        .style-btn.active {
+            background: linear-gradient(135deg, #38bdf8, #f472b6);
+            border-color: #fff;
+            color: #fff;
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: float 3.2s ease-in-out infinite;
+        }
+        #rotate-overlay {
+            display: none;
+        }
+        @keyframes rotatePhone {
+            0%, 100% { transform: rotate(0deg); }
+            50% { transform: rotate(-90deg); }
+        }
+        .animate-rotate-phone {
+            animation: rotatePhone 2.2s ease-in-out infinite;
+        }
+        @media (orientation: portrait) and (max-width: 900px) {
+            #rotate-overlay {
+                display: flex;
+            }
+        }
+    </style>
+</head>
+<body class="text-white">
+    <div id="game-container">
+        <!-- Overlay Putar HP ke Horizontal (Portrait Mode) -->
+        <div id="rotate-overlay" class="fixed inset-0 z-50 flex-col items-center justify-center p-6 bg-slate-950/92 backdrop-blur-md text-center gap-4">
+            <div class="text-6xl animate-rotate-phone inline-block">📱</div>
+            <h2 class="text-2xl font-bold text-amber-200">Putar HP ke Horizontal</h2>
+            <p class="text-sm text-indigo-100 max-w-xs leading-relaxed">
+                Agar <b>Dua Hati Satu Jalan</b> tampil penuh & lebih nyaman dimainkan, putar layar HP kamu ke posisi mendatar (landscape).
+            </p>
+            <button id="btn-force-landscape" type="button" class="px-6 py-2.5 rounded-2xl bg-gradient-to-r from-sky-400 to-pink-400 font-bold text-sm shadow-lg border border-white/40 active:scale-95 transition cursor-pointer">
+                🔄 Aktifkan Fullscreen Horizontal
+            </button>
+        </div>
+
+        <!-- Responsive Fullscreen Game Canvas -->
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Top Floating HUD -->
+        <div id="hud" class="hidden fixed safe-hud z-20 flex items-center justify-between gap-2 px-3 py-1.5 glass-panel rounded-2xl max-w-6xl mx-auto">
+            <div class="flex items-center gap-1.5 sm:gap-2.5 flex-wrap">
+                <button id="btn-hud-level-picker" type="button" class="bg-white/20 hover:bg-white/30 active:scale-95 transition px-2.5 sm:px-3 py-1 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-1.5 border border-white/25 cursor-pointer">
+                    <span>Lv</span>
+                    <span id="hud-level" class="text-amber-300">1</span>
+                    <span class="text-white/70">/1000</span>
+                    <span class="hidden md:inline text-white/85 font-medium text-xs" id="hud-level-name">- Jejak Kasih</span>
+                </button>
+                <div id="hud-role-badge" class="hidden px-2.5 py-1 rounded-xl text-xs font-bold border border-white/30 bg-sky-500/40">
+                    💙 Awan
+                </div>
+                <div class="flex items-center gap-2 text-xs sm:text-sm font-bold bg-black/25 px-2.5 py-1 rounded-xl">
+                    <span id="hud-lives" class="text-rose-400" title="Nyawa">❤️❤️❤️</span>
+                    <span class="text-sky-300">💙 <span id="hud-p1-gems">0/0</span></span>
+                    <span id="hud-p2-gems-wrap" class="text-pink-300">💗 <span id="hud-p2-gems">0/0</span></span>
+                    <span class="text-amber-300">💛 <span id="hud-gold-gems">0/0</span></span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+                <div id="hud-timer" class="bg-black/25 px-2.5 py-1 rounded-xl text-xs sm:text-sm font-bold font-mono">00:00</div>
+                <button id="btn-mic" type="button" title="Mikrofon Voice Chat" class="hidden w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/20 hover:bg-white/30 active:scale-95 transition text-sm flex items-center justify-center cursor-pointer border border-white/25">🎙️</button>
+                <button id="btn-mute" type="button" title="Suara" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/20 hover:bg-white/30 active:scale-95 transition text-sm flex items-center justify-center cursor-pointer">🔊</button>
+                <button id="btn-restart" type="button" title="Ulang Level" class="px-2.5 h-8 sm:h-9 rounded-xl bg-white/20 hover:bg-white/30 active:scale-95 transition text-xs sm:text-sm font-bold flex items-center gap-1 cursor-pointer">↻ <span class="hidden sm:inline">Ulang</span></button>
+                <button id="btn-menu" type="button" title="Menu Utama" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/20 hover:bg-white/30 active:scale-95 transition text-sm flex items-center justify-center cursor-pointer">🏠</button>
+            </div>
+        </div>
+        <audio id="remote-audio" autoplay playsinline class="hidden"></audio>
+
+        <!-- Quick Emote Picker (Online Co-op Only - Pojok Kanan Atas) -->
+        <div id="emote-bar" class="hidden fixed top-14 sm:top-16 right-2 sm:right-3 z-20 flex flex-row-reverse items-center gap-1.5">
+            <button id="btn-emote-toggle" type="button" title="Emoji" class="w-9 h-9 rounded-full glass-panel hover:bg-white/30 active:scale-90 transition text-base flex items-center justify-center cursor-pointer shadow-lg">
+                😊
+            </button>
+            <div id="emote-list" class="hidden flex items-center gap-1 px-2 py-1 glass-panel rounded-full shadow-lg">
+                <button type="button" data-emote="❤️" class="emote-btn w-7 h-7 rounded-full bg-white/15 hover:bg-white/35 active:scale-90 transition text-sm flex items-center justify-center cursor-pointer">❤️</button>
+                <button type="button" data-emote="👋" class="emote-btn w-7 h-7 rounded-full bg-white/15 hover:bg-white/35 active:scale-90 transition text-sm flex items-center justify-center cursor-pointer">👋</button>
+                <button type="button" data-emote="😂" class="emote-btn w-7 h-7 rounded-full bg-white/15 hover:bg-white/35 active:scale-90 transition text-sm flex items-center justify-center cursor-pointer">😂</button>
+                <button type="button" data-emote="🆘" class="emote-btn w-7 h-7 rounded-full bg-white/15 hover:bg-white/35 active:scale-90 transition text-sm flex items-center justify-center cursor-pointer">🆘</button>
+                <button type="button" data-emote="👍" class="emote-btn w-7 h-7 rounded-full bg-white/15 hover:bg-white/35 active:scale-90 transition text-sm flex items-center justify-center cursor-pointer">👍</button>
+            </div>
+        </div>
+
+        <div id="touch-controls-mabar" class="hidden fixed safe-controls-mabar z-20 flex justify-between items-end pointer-events-none">
+            <div class="flex items-center gap-3 sm:gap-4 pointer-events-auto">
+                <button id="m-left" type="button" aria-label="Kiri" class="touch-btn p1-btn w-16 h-16 sm:w-20 sm:h-20 rounded-2xl text-3xl">←</button>
+                <button id="m-right" type="button" aria-label="Kanan" class="touch-btn p1-btn w-16 h-16 sm:w-20 sm:h-20 rounded-2xl text-3xl">→</button>
+            </div>
+            <div class="pointer-events-auto">
+                <button id="m-jump" type="button" aria-label="Lompat" class="touch-btn p1-btn w-20 h-20 sm:w-24 sm:h-24 rounded-full flex-col gap-0.5">
+                    <span class="text-2xl leading-none">↑</span>
+                    <span class="text-[10px] sm:text-xs font-bold opacity-90">LOMPAT</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Touch Controls: Local Co-op (1 HP = 2 Karakter) -->
+        <div id="touch-controls-local" class="hidden fixed safe-controls-local z-20 flex justify-between items-end pointer-events-none">
+            <div class="flex items-center gap-2 sm:gap-3 pointer-events-auto">
+                <button id="t-p1-left" type="button" class="touch-btn p1-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl text-2xl">←</button>
+                <button id="t-p1-jump" type="button" class="touch-btn p1-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl text-2xl -translate-y-4">↑</button>
+                <button id="t-p1-right" type="button" class="touch-btn p1-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl text-2xl">→</button>
+            </div>
+            <div class="flex items-center gap-2 sm:gap-3 pointer-events-auto">
+                <button id="t-p2-left" type="button" class="touch-btn p2-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl text-xl">A</button>
+                <button id="t-p2-jump" type="button" class="touch-btn p2-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl text-xl -translate-y-4">W</button>
+                <button id="t-p2-right" type="button" class="touch-btn p2-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl text-xl">D</button>
+            </div>
+        </div>
+
+        <!-- Floating Rope Action Button -->
+        <button id="btn-use-rope" type="button" class="hidden fixed bottom-24 sm:bottom-28 left-1/2 -translate-x-1/2 z-20 px-5 py-2.5 rounded-full bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-900 font-bold text-xs sm:text-sm shadow-xl border-2 border-white active:scale-95 transition flex items-center gap-1.5 cursor-pointer animate-bounce">
+            <span>🪢</span>
+            <span>Turunkan Tali</span>
+        </button>
+
+        <!-- Main Menu Overlay -->
+        <div id="menu-overlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm">
+            <div class="glass-panel rounded-3xl p-6 sm:p-8 max-w-md w-full text-center space-y-5">
+                <div class="text-5xl animate-float">💙💗</div>
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-bold text-amber-200 tracking-wide">Dua Hati Satu Jalan</h1>
+                    <p id="menu-max-level" class="text-xs text-indigo-100/90 mt-1">Progress Tertinggi: Level 1 / 1000</p>
+                </div>
+
+                <div class="space-y-2.5">
+                    <button id="btn-open-online" type="button" class="w-full py-3 rounded-2xl bg-gradient-to-r from-sky-400 via-indigo-400 to-pink-400 hover:brightness-110 active:scale-95 transition font-bold text-base shadow-lg border border-white/40 cursor-pointer">
+                        🌐 Main Online (2–5 Pemain)
+                    </button>
+                    <button id="btn-start-local" type="button" class="w-full py-2.5 rounded-2xl bg-gradient-to-r from-pink-500/85 to-rose-400/85 hover:brightness-110 active:scale-95 transition font-bold text-sm border border-pink-200/40 shadow-md cursor-pointer">
+                        👫 Main Berdua (Bareng Pasangan)
+                    </button>
+                    <button id="btn-start-solo" type="button" class="w-full py-2.5 rounded-2xl bg-white/20 hover:bg-white/30 active:scale-95 transition font-bold text-sm border border-white/30 cursor-pointer">
+                        🙋 Main Sendiri
+                    </button>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btn-menu-level-picker" type="button" class="py-2 rounded-xl bg-black/30 hover:bg-black/45 active:scale-95 transition font-bold text-xs border border-white/20 cursor-pointer">
+                            🗺️ Pilih Level
+                        </button>
+                        <button id="btn-install-pwa" type="button" class="py-2 rounded-xl bg-black/30 hover:bg-black/45 active:scale-95 transition font-bold text-xs border border-white/20 cursor-pointer">
+                            📲 Install App
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Level Selector Modal -->
+        <div id="level-picker-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm">
+            <div class="glass-panel rounded-3xl p-5 sm:p-6 max-w-sm w-full text-center space-y-4">
+                <div class="text-3xl">🗺️</div>
+                <h3 class="text-xl font-bold text-amber-200">Pilih Level (1 – 1000)</h3>
+                <p id="picker-progress-text" class="text-xs text-indigo-100">Tertinggi: Level 1</p>
+                <div class="flex items-center gap-2">
+                    <input id="level-jump-input" type="number" min="1" max="1000" value="1" class="w-full bg-black/40 border border-white/30 rounded-xl px-3 py-2.5 text-center text-base font-bold text-amber-300 outline-none focus:border-amber-300">
+                    <button id="btn-jump-level" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-rose-400 hover:brightness-110 active:scale-95 transition font-bold text-sm text-white shrink-0 cursor-pointer">
+                        Mulai
+                    </button>
+                </div>
+                <div class="flex justify-center gap-1.5 flex-wrap">
+                    <button type="button" data-quick-lv="1" class="quick-lv-btn px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/30 text-xs font-bold cursor-pointer">1</button>
+                    <button type="button" data-quick-lv="5" class="quick-lv-btn px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/30 text-xs font-bold cursor-pointer">5</button>
+                    <button type="button" data-quick-lv="25" class="quick-lv-btn px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/30 text-xs font-bold cursor-pointer">25</button>
+                    <button type="button" data-quick-lv="100" class="quick-lv-btn px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/30 text-xs font-bold cursor-pointer">100</button>
+                    <button type="button" data-quick-lv="500" class="quick-lv-btn px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/30 text-xs font-bold cursor-pointer">500</button>
+                    <button type="button" data-quick-lv="1000" class="quick-lv-btn px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/30 text-xs font-bold cursor-pointer">1000</button>
+                </div>
+                <button id="btn-close-level-picker" type="button" class="w-full py-2 rounded-xl bg-white/20 hover:bg-white/30 active:scale-95 transition font-bold text-sm cursor-pointer">
+                    Tutup
+                </button>
+            </div>
+        </div>
+
+        <!-- Online Panel + Kustomisasi Karakter -->
+        <div id="online-panel" class="hidden fixed inset-0 z-40 flex items-start sm:items-center justify-center p-3 bg-black/60 backdrop-blur-sm overflow-y-auto overscroll-contain touch-auto max-h-[100dvh]">
+            <div class="glass-panel rounded-3xl p-4 sm:p-6 max-w-md w-full text-center space-y-3 my-2 sm:my-auto">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-lg sm:text-xl font-bold text-amber-200">🌐 Main Online & Karakter</h3>
+                    <button id="btn-close-online" type="button" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/35 text-sm font-bold flex items-center justify-center cursor-pointer">✕</button>
+                </div>
+
+                <p id="online-status" class="text-[11px] sm:text-xs text-indigo-100 bg-black/30 rounded-xl px-3 py-1.5 border border-white/15">
+                    Pilih karakter & nama, lalu Buat Kamar atau Gabung.
+                </p>
+
+                <div class="bg-white/10 border border-white/25 rounded-2xl p-3 space-y-2.5 text-left">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-black/35 border border-white/25 rounded-2xl p-1.5 shrink-0 flex items-center justify-center">
+                            <canvas id="previewCanvas" width="84" height="92" class="block"></canvas>
+                        </div>
+                        <div class="flex-1 space-y-1.5">
+                            <label for="player-name-input" class="block text-[11px] font-bold text-amber-200">✏️ Nama Karakter (maks 14)</label>
+                            <input id="player-name-input" type="text" maxlength="14" placeholder="Tulis namamu..." class="w-full bg-black/40 border border-white/30 rounded-xl px-3 py-1.5 text-sm font-bold text-white outline-none focus:border-amber-300">
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="text-[11px] font-bold text-white/85 mb-1">💇 Gaya Rambut</div>
+                        <div class="grid grid-cols-4 gap-1.5">
+                            <button type="button" data-hair-style="spiky" class="style-btn px-2 py-1 rounded-lg bg-white/15 border border-white/25 text-[11px] font-bold text-center cursor-pointer">Cowok</button>
+                            <button type="button" data-hair-style="parted" class="style-btn px-2 py-1 rounded-lg bg-white/15 border border-white/25 text-[11px] font-bold text-center cursor-pointer">Rapi</button>
+                            <button type="button" data-hair-style="twintails" class="style-btn px-2 py-1 rounded-lg bg-white/15 border border-white/25 text-[11px] font-bold text-center cursor-pointer">Cewek</button>
+                            <button type="button" data-hair-style="fluffy" class="style-btn px-2 py-1 rounded-lg bg-white/15 border border-white/25 text-[11px] font-bold text-center cursor-pointer">Keriting</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="text-[11px] font-bold text-white/85 mb-1">🎨 Warna Rambut</div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <button type="button" data-hair-color="#facc15" title="Pirang Emas" class="swatch-btn" style="background:#facc15"></button>
+                            <button type="button" data-hair-color="#f472b6" title="Pink Pastel" class="swatch-btn" style="background:#f472b6"></button>
+                            <button type="button" data-hair-color="#1f2937" title="Hitam" class="swatch-btn" style="background:#1f2937"></button>
+                            <button type="button" data-hair-color="#f8fafc" title="Putih" class="swatch-btn" style="background:#f8fafc"></button>
+                            <button type="button" data-hair-color="#78350f" title="Cokelat" class="swatch-btn" style="background:#78350f"></button>
+                            <button type="button" data-hair-color="#3b82f6" title="Biru" class="swatch-btn" style="background:#3b82f6"></button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="text-[11px] font-bold text-white/85 mb-1">🧑 Warna Kulit</div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" data-skin-color="#ffe4c4" title="Cerah" class="swatch-btn" style="background:#ffe4c4"></button>
+                            <button type="button" data-skin-color="#d97706" title="Sawo Matang" class="swatch-btn" style="background:#d97706"></button>
+                            <button type="button" data-skin-color="#92400e" title="Tan" class="swatch-btn" style="background:#92400e"></button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left">
+                    <div class="space-y-1.5 bg-sky-500/20 border border-sky-300/35 rounded-2xl p-2.5">
+                        <div class="text-[11px] font-bold text-sky-200">HP 1 — Host (Awan 💙)</div>
+                        <button id="btn-host-room" type="button" class="w-full py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-95 transition font-bold text-xs shadow cursor-pointer">
+                            Buat Kode Kamar
+                        </button>
+                        <div id="host-code-box" class="hidden flex items-center gap-1.5">
+                            <input id="host-code-input" type="text" readonly class="w-full bg-black/40 border border-white/30 rounded-lg px-2 py-1 text-center font-mono text-xs font-bold text-amber-300 outline-none">
+                            <button id="btn-copy-code" type="button" class="px-2.5 py-1 rounded-lg bg-amber-400 text-black font-bold text-[11px] shrink-0 active:scale-95 cursor-pointer">Salin</button>
+                        </div>
+                        <button id="btn-host-start" type="button" class="w-full py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 transition font-bold text-xs shadow cursor-pointer">
+                            🚀 Mulai Game (2–5 Pemain)
+                        </button>
+                    </div>
+
+                    <div class="space-y-1.5 bg-pink-500/20 border border-pink-300/35 rounded-2xl p-2.5">
+                        <div class="text-[11px] font-bold text-pink-200">HP 2 — Guest (Bintang 💗)</div>
+                        <input id="join-code-input" type="text" placeholder="Kode: DH-XXXX" class="w-full bg-black/40 border border-white/30 rounded-lg px-2 py-1 text-center font-mono text-xs font-bold text-white uppercase outline-none focus:border-pink-300">
+                        <button id="btn-join-room" type="button" class="w-full py-1.5 rounded-xl bg-pink-500 hover:bg-pink-400 active:scale-95 transition font-bold text-xs shadow cursor-pointer">
+                            Gabung & Main
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Fitur Tambah & Undang Teman -->
+                <div class="bg-white/10 border border-white/25 rounded-2xl p-3 space-y-2 text-left">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="text-[11px] font-bold text-amber-200">👥 Teman & Undangan</div>
+                        <button id="btn-invite-share" type="button" class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-emerald-400 to-teal-400 text-slate-900 font-bold text-[10px] active:scale-95 transition cursor-pointer">
+                            📤 Undang Teman
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <input id="friend-name-input" type="text" maxlength="14" placeholder="Nama teman..." class="flex-1 min-w-0 bg-black/40 border border-white/25 rounded-lg px-2 py-1 text-xs font-bold text-white outline-none focus:border-amber-300">
+                        <button id="btn-add-friend" type="button" class="px-2.5 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 active:scale-95 transition text-[11px] font-bold shrink-0 cursor-pointer">
+                            + Tambah
+                        </button>
+                    </div>
+                    <div id="friends-list" class="space-y-1 max-h-24 overflow-y-auto pr-0.5">
+                        <div class="text-[11px] text-white/60 text-center py-1">Belum ada teman tersimpan.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Win Overlay -->
+        <div id="win-overlay" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm">
+            <div class="glass-panel rounded-3xl p-6 sm:p-8 max-w-md w-full text-center">
+                <div class="text-5xl mb-2">💞</div>
+                <h2 id="win-title" class="text-2xl sm:text-3xl font-bold text-amber-200 mb-2">Level Selesai!</h2>
+                <p id="win-message" class="text-indigo-100 text-sm sm:text-base mb-5 leading-relaxed">
+                    "Cinta tumbuh lebih kuat di setiap tantangan."
+                </p>
+                <div class="flex items-center justify-center gap-3">
+                    <button id="btn-win-restart" type="button" class="px-4 py-2.5 rounded-2xl bg-white/20 hover:bg-white/30 active:scale-95 font-bold transition shadow-lg text-sm cursor-pointer">↻ Ulang</button>
+                    <button id="btn-next-level" type="button" class="px-6 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-rose-400 hover:brightness-110 active:scale-95 font-bold transition shadow-lg text-sm cursor-pointer">Level Berikutnya →</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- PWA Install Modal -->
+        <div id="install-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm">
+            <div class="glass-panel rounded-3xl p-5 sm:p-6 max-w-sm w-full text-center space-y-4">
+                <div class="text-4xl">📲</div>
+                <h3 class="text-xl font-bold text-amber-200">Install di iPhone / Android</h3>
+                <div class="text-left text-xs sm:text-sm text-indigo-50 bg-black/30 rounded-2xl p-3.5 space-y-2 border border-white/15">
+                    <div class="font-bold text-sky-200">🍎 iPhone / iPad (Safari):</div>
+                    <p>1. Tap ikon <b>Share</b> (kotak panah ke atas ⬆️).</p>
+                    <p>2. Pilih <b>Add to Home Screen</b> (Tambah ke Layar Utama).</p>
+                    <p>3. Tap <b>Add / Tambah</b> di pojok kanan atas.</p>
+                </div>
+                <div class="text-left text-[11px] sm:text-xs text-white/85 bg-white/10 rounded-xl p-2.5 border border-white/10">
+                    <b>🤖 Android (Chrome):</b> Tap menu <b>⋮</b> lalu pilih <b>Install app</b> / <b>Add to Home screen</b>.
+                </div>
+                <button id="btn-close-install-modal" type="button" class="w-full py-2.5 rounded-2xl bg-gradient-to-r from-sky-400 to-pink-400 hover:brightness-110 active:scale-95 transition font-bold text-sm shadow-lg cursor-pointer">
+                    Mengerti
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="./app.js"></script>
+
+    <script>
+        (function () {
+            "use strict";
+
+            let fallbackInstallPrompt = null;
+            window.addEventListener("beforeinstallprompt", function (e) {
+                e.preventDefault();
+                fallbackInstallPrompt = e;
+            });
+
+            if (typeof window.enterLandscapeFullscreen !== "function") {
+                window.enterLandscapeFullscreen = function () {
+                    try {
+                        const docEl = document.documentElement;
+                        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                            const reqFs = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+                            if (typeof reqFs === "function") {
+                                const p = reqFs.call(docEl);
+                                if (p && typeof p.catch === "function") p.catch(function () {});
+                            }
+                        }
+                    } catch (e) {}
+                    try {
+                        if (screen.orientation && typeof screen.orientation.lock === "function") {
+                            const lp = screen.orientation.lock("landscape");
+                            if (lp && typeof lp.catch === "function") lp.catch(function () {});
+                        }
+                    } catch (e) {}
+                };
+            }
+
+            if (typeof window.triggerInstall !== "function") {
+                window.triggerInstall = function () {
+                    if (fallbackInstallPrompt) {
+                        fallbackInstallPrompt.prompt();
+                        fallbackInstallPrompt.userChoice.finally(function () {
+                            fallbackInstallPrompt = null;
+                        });
+                    } else {
+                        const modal = document.getElementById("install-modal");
+                        if (modal) modal.classList.remove("hidden");
+                    }
+                };
+            }
+
+            const canvas = document.getElementById("gameCanvas");
+            const ctx = canvas.getContext("2d");
+            const previewCanvas = document.getElementById("previewCanvas");
+            const pCtx = previewCanvas.getContext("2d");
+
+            const VIEW_W = 1000;
+            const WORLD_W = 2800;
+            const WORLD_H = 560;
+            const GRAVITY = 0.55;
+            const MOVE_SPEED = 4.9;
+            const JUMP_FORCE = -11.5;
+            const P_W = 34;
+            const P_H = 44;
+            const TOTAL_LEVELS = 1000;
+
+            const STORAGE_MAX_LV = "dua_hati_max_level_v1";
+            const STORAGE_NAME = "dua_hati_player_name_v1";
+            const STORAGE_STYLE = "dua_hati_char_style_v2";
+            const STORAGE_FRIENDS = "dua_hati_friends_v1";
+
+            let scale = 1, offsetX = 0, offsetY = 0;
+            let camX = 0;
+            let gameState = "menu";
+            let netMode = "solo";
+            let currentLevelIdx = 0;
+            let highestLevelReached = 1;
+            let levelData = null;
+            let startTime = 0, elapsedSec = 0, animTime = 0;
+            let lives = 3;
+            let particles = [], stars = [], floatingHearts = [];
+            let lastHudKey = "";
+
+            let p1Emote = { text: "", timer: 0 };
+            let p2Emote = { text: "", timer: 0 };
+            let checkpointReached = false;
+
+            const MAX_ROOM_PLAYERS = 5;
+            const MIN_ROOM_PLAYERS = 2;
+            const EXTRA_OUTFITS = ["#38bdf8", "#f472b6", "#34d399", "#fbbf24", "#a78bfa"];
+            let peer = null, conn = null, lastNetSend = 0;
+            let hostConns = []; // Array koneksi Guest di sisi Host (maks 4 guest + 1 host = 5)
+            let mySlot = 0;     // 0=Host(P1), 1=P2, 2=P3, 3=P4, 4=P5
+            let extraPlayers = []; // Slot 2..4 (P3, P4, P5)
+            let localStream = null, voiceCall = null, isMicOn = false;
+            let p1MicActive = false, p2MicActive = false;
+            let guestNetTarget = { p1: null, p2: null, extras: null };
+            const keys = {
+                p1Left: false, p1Right: false, p1Jump: false,
+                p2Left: false, p2Right: false, p2Jump: false
+            };
+
+            let myStyle = { hairStyle: "spiky", hairColor: "#facc15", skinColor: "#ffe4c4" };
+            let p1Style = { hairStyle: "spiky", hairColor: "#facc15", skinColor: "#ffe4c4" };
+            let p2Style = { hairStyle: "twintails", hairColor: "#f472b6", skinColor: "#ffe4c4" };
+            let p1Name = "Awan";
+            let p2Name = "Bintang";
+            let friendsList = [];
+
+            try {
+                const savedMax = parseInt(localStorage.getItem(STORAGE_MAX_LV), 10);
+                if (!isNaN(savedMax) && savedMax >= 1) highestLevelReached = Math.min(TOTAL_LEVELS, savedMax);
+                const savedStyle = JSON.parse(localStorage.getItem(STORAGE_STYLE) || "null");
+                if (savedStyle && savedStyle.hairStyle && savedStyle.hairColor && savedStyle.skinColor) {
+                    myStyle = savedStyle;
+                }
+                const savedFriends = JSON.parse(localStorage.getItem(STORAGE_FRIENDS) || "[]");
+                if (Array.isArray(savedFriends)) friendsList = savedFriends;
+            } catch (e) {}
+
+            function saveFriends() {
+                try { localStorage.setItem(STORAGE_FRIENDS, JSON.stringify(friendsList)); } catch (e) {}
+            }
+
+            function buildInviteLink() {
+                const code = (document.getElementById("host-code-input")?.value || "").trim().toUpperCase();
+                const base = window.location.origin + window.location.pathname;
+                return code ? (base + "?room=" + encodeURIComponent(code)) : base;
+            }
+
+            function inviteFriend(targetName) {
+                const code = (document.getElementById("host-code-input")?.value || "").trim().toUpperCase();
+                if (!code) {
+                    setOnlineStatus("Klik 'Buat Kode Kamar' dulu sebelum mengundang teman ya!");
+                    return;
+                }
+                const link = buildInviteLink();
+                const msg = "Ayo main bareng Dua Hati Satu Jalan" + (targetName ? (", " + targetName) : "") + "! Kode kamar: " + code + " | Link: " + link;
+                if (navigator.share) {
+                    navigator.share({ title: "Undangan Main Bareng", text: msg, url: link }).catch(function () {});
+                    setOnlineStatus("Undangan dikirim! Kode: " + code);
+                } else {
+                    const tmp = document.createElement("textarea");
+                    tmp.value = msg;
+                    document.body.appendChild(tmp);
+                    tmp.select();
+                    try { document.execCommand("copy"); } catch (e) {}
+                    document.body.removeChild(tmp);
+                    setOnlineStatus("Link undangan disalin! Kirim ke " + (targetName || "teman") + " di WhatsApp.");
+                }
+            }
+
+            function renderFriendsList() {
+                const listEl = document.getElementById("friends-list");
+                if (!listEl) return;
+                if (!friendsList.length) {
+                    listEl.innerHTML = '<div class="text-[11px] text-white/60 text-center py-1">Belum ada teman tersimpan.</div>';
+                    return;
+                }
+                listEl.innerHTML = "";
+                friendsList.forEach((fr, idx) => {
+                    const row = document.createElement("div");
+                    row.className = "flex items-center justify-between gap-2 bg-black/30 border border-white/15 rounded-xl px-2.5 py-1.5";
+                    const nameSpan = document.createElement("span");
+                    nameSpan.className = "text-xs font-bold text-white truncate";
+                    nameSpan.textContent = "😊 " + fr.name;
+
+                    const actions = document.createElement("div");
+                    actions.className = "flex items-center gap-1 shrink-0";
+
+                    const invBtn = document.createElement("button");
+                    invBtn.type = "button";
+                    invBtn.className = "px-2 py-0.5 rounded-lg bg-emerald-500/85 hover:bg-emerald-400 text-[10px] font-bold text-slate-900 active:scale-95 cursor-pointer";
+                    invBtn.textContent = "Undang";
+                    invBtn.addEventListener("click", () => inviteFriend(fr.name));
+
+                    const delBtn = document.createElement("button");
+                    delBtn.type = "button";
+                    delBtn.className = "px-1.5 py-0.5 rounded-lg bg-rose-500/70 hover:bg-rose-500 text-[10px] font-bold text-white active:scale-95 cursor-pointer";
+                    delBtn.textContent = "✕";
+                    delBtn.addEventListener("click", () => {
+                        friendsList.splice(idx, 1);
+                        saveFriends();
+                        renderFriendsList();
+                    });
+
+                    actions.appendChild(invBtn);
+                    actions.appendChild(delBtn);
+                    row.appendChild(nameSpan);
+                    row.appendChild(actions);
+                    listEl.appendChild(row);
+                });
+            }
+
+            function getSavedName() {
+                try {
+                    const n = localStorage.getItem(STORAGE_NAME);
+                    return (n && n.trim()) ? n.trim().slice(0, 14) : "";
+                } catch (e) { return ""; }
+            }
+            function saveName(name) {
+                const clean = (name || "").trim().slice(0, 14);
+                try { localStorage.setItem(STORAGE_NAME, clean); } catch (e) {}
+                return clean;
+            }
+            function saveMyStyle() {
+                try { localStorage.setItem(STORAGE_STYLE, JSON.stringify(myStyle)); } catch (e) {}
+            }
+            function saveProgress(lvNum) {
+                if (lvNum > highestLevelReached) {
+                    highestLevelReached = Math.min(TOTAL_LEVELS, lvNum);
+                    try { localStorage.setItem(STORAGE_MAX_LV, String(highestLevelReached)); } catch (e) {}
+                }
+                const menuMax = document.getElementById("menu-max-level");
+                if (menuMax) menuMax.textContent = "Progress Tertinggi: Level " + highestLevelReached + " / " + TOTAL_LEVELS;
+                const pickerMax = document.getElementById("picker-progress-text");
+                if (pickerMax) pickerMax.textContent = "Tertinggi: Level " + highestLevelReached;
+            }
+
+            const sfx = {
+                ctx: null,
+                muted: false,
+                init: function () {
+                    if (!this.ctx) {
+                        const AC = window.AudioContext || window.webkitAudioContext;
+                        if (AC) this.ctx = new AC();
+                    }
+                    if (this.ctx && this.ctx.state === "suspended") {
+                        this.ctx.resume().catch(function () {});
+                    }
+                },
+                playTone: function (freq, type, dur, vol) {
+                    if (this.muted || !this.ctx) return;
+                    try {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = type || "sine";
+                        osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                        gain.gain.setValueAtTime(vol || 0.1, this.ctx.currentTime);
+                        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start();
+                        osc.stop(this.ctx.currentTime + dur);
+                    } catch (e) {}
+                },
+                playSlide: function (f1, f2, type, dur, vol) {
+                    if (this.muted || !this.ctx) return;
+                    try {
+                        const now = this.ctx.currentTime;
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = type || "sine";
+                        osc.frequency.setValueAtTime(f1, now);
+                        osc.frequency.exponentialRampToValueAtTime(Math.max(20, f2), now + dur);
+                        gain.gain.setValueAtTime(vol || 0.1, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + dur);
+                    } catch (e) {}
+                },
+                jump: function (isP1) {
+                    if (isP1) {
+                        this.playSlide(260, 620, "sine", 0.14, 0.11);
+                        setTimeout(() => this.playSlide(480, 740, "triangle", 0.09, 0.05), 40);
+                    } else {
+                        this.playSlide(360, 820, "sine", 0.13, 0.1);
+                        setTimeout(() => this.playSlide(620, 980, "triangle", 0.09, 0.05), 35);
+                    }
+                },
+                land: function () { this.playSlide(180, 95, "sine", 0.07, 0.045); },
+                gem: function () {
+                    this.playTone(784, "sine", 0.12, 0.09);
+                    setTimeout(() => this.playTone(1046.5, "triangle", 0.14, 0.09), 55);
+                    setTimeout(() => this.playTone(1318.5, "sine", 0.22, 0.07), 110);
+                },
+                bounce: function () {
+                    this.playSlide(190, 780, "sine", 0.18, 0.12);
+                    setTimeout(() => this.playSlide(780, 420, "sine", 0.1, 0.07), 110);
+                    setTimeout(() => this.playSlide(420, 920, "triangle", 0.16, 0.08), 190);
+                },
+                doorBtn: function () {
+                    this.playSlide(320, 560, "triangle", 0.08, 0.08);
+                    setTimeout(() => this.playTone(880, "sine", 0.1, 0.06), 45);
+                },
+                rope: function () {
+                    this.playSlide(280, 680, "triangle", 0.18, 0.1);
+                    setTimeout(() => this.playSlide(420, 880, "sine", 0.22, 0.08), 90);
+                },
+                emote: function () {
+                    this.playSlide(520, 780, "sine", 0.09, 0.07);
+                },
+                win: function () {
+                    [523.25, 659.25, 783.99, 659.25, 1046.5].forEach((f, i) => {
+                        setTimeout(() => this.playTone(f, "triangle", 0.32, 0.11), i * 95);
+                    });
+                    setTimeout(() => this.playSlide(523.25, 1046.5, "sine", 0.28, 0.06), 380);
+                }
+            };
+
+            function mulberry32(seed) {
+                let a = seed >>> 0;
+                return function () {
+                    a |= 0;
+                    a = (a + 0x6D2B79F5) | 0;
+                    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+                    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+                };
+            }
+
+            const LEVEL_PREFIXES = ["Jejak", "Taman", "Jembatan", "Langit", "Tangga", "Awan", "Bintang", "Lembah", "Puncak", "Istana"];
+            const LEVEL_SUFFIXES = ["Kasih", "Harapan", "Rindu", "Setia", "Cahaya", "Mimpi", "Bahagia", "Abadi", "Cinta", "Harmoni"];
+            const ROMANTIC_MESSAGES = [
+                "Cinta tumbuh lebih kuat di setiap tantangan yang kita lewati bersama.",
+                "Tak peduli seberapa panjang jalannya, selama berdua pasti sampai.",
+                "Setiap lompatan adalah bukti bahwa kita saling percaya.",
+                "Dua hati, satu tujuan, seribu cerita indah yang tak terlupakan.",
+                "Bersamamu, level tersulit pun terasa menyenangkan."
+            ];
+
+            function generateLevel(levelNum) {
+                const isSolo = (netMode === "solo");
+                const patternType = (levelNum - 1) % 5;
+                const rng = mulberry32(levelNum * 104729 + patternType * 7919 + (isSolo ? 55103 : 31337));
+                const diff = Math.min(1, (levelNum - 1) / (TOTAL_LEVELS - 1));
+
+                const name = LEVEL_PREFIXES[Math.floor(rng() * LEVEL_PREFIXES.length)] + " " +
+                             LEVEL_SUFFIXES[Math.floor(rng() * LEVEL_SUFFIXES.length)];
+                const message = levelNum === TOTAL_LEVELS
+                    ? "🎉 Luar biasa! Seluruh 1000 level Dua Hati Satu Jalan telah selesai! 💖"
+                    : ROMANTIC_MESSAGES[levelNum % ROMANTIC_MESSAGES.length];
+
+                const startPlatW = 360 + ((levelNum * 37) % 140);
+                const endPlatY = 270 + ((levelNum * 29) % 85);
+                const platforms = [
+                    { x: 0, y: 500, w: startPlatW, h: 60 },
+                    { x: WORLD_W - 420, y: 500, w: 420, h: 60 },
+                    { x: WORLD_W - 340, y: endPlatY, w: 280, h: 22 }
+                ];
+                const movingPlatforms = [], bouncers = [], buttons = [], gates = [], gems = [];
+                const pipes = [], qBlocks = [], bricks = [], enemies = [];
+
+                let cursorX = startPlatW - 40;
+                let lastY = 450;
+                let segIdx = 0;
+
+                while (cursorX < WORLD_W - 490) {
+                    const gap = Math.round((isSolo ? 40 : 48) + rng() * 34);
+                    const px = cursorX + gap;
+                    const pw = Math.round((isSolo ? 160 : 145) + rng() * 110 - diff * 22);
+
+                    let py = lastY;
+                    if (patternType === 0) {
+                        py = 470 - ((segIdx % 5) * 44) + Math.round((rng() - 0.5) * 30);
+                    } else if (patternType === 1) {
+                        py = (segIdx % 2 === 0 ? 430 : 325) + Math.round((rng() - 0.5) * 28);
+                    } else if (patternType === 2) {
+                        py = 310 + Math.round(Math.sin(segIdx * 1.15 + levelNum) * 115);
+                    } else if (patternType === 3) {
+                        py = 460 - Math.min(210, segIdx * 28) + Math.round((rng() - 0.5) * 36);
+                    } else {
+                        py = 365 + Math.round(Math.cos(segIdx * 0.95 + levelNum * 0.6) * 95);
+                    }
+                    if (py < lastY - 95) py = lastY - 95;
+                    if (py > lastY + 120) py = lastY + 120;
+                    py = Math.max(210, Math.min(480, py));
+
+                    if ((segIdx + levelNum) % 3 === 0) {
+                        platforms.push({ x: px - 18, y: 500, w: pw + 36, h: 60 });
+                    }
+
+                    const movingChance = (patternType === 4 ? 0.42 : 0.14) + diff * 0.22;
+                    const isMoving = segIdx > 0 && rng() < movingChance;
+                    if (isMoving) {
+                        const range = 65 + Math.round(diff * 60) + ((levelNum * 13) % 45);
+                        const minX = Math.max(300, px - 24);
+                        const maxX = Math.min(WORLD_W - 460, px + range);
+                        const spd = Number(((isSolo ? 0.95 : 1.15) + diff * 1.25 + rng() * 0.45).toFixed(2));
+                        movingPlatforms.push({ x: px, y: py, w: Math.max(115, pw - 20), h: 20, minX, maxX: Math.max(minX + 30, maxX), vx: (segIdx + levelNum) % 2 === 0 ? spd : -spd });
+                    } else {
+                        platforms.push({ x: px, y: py, w: pw, h: 22 });
+
+                        const enemyModulo = patternType === 1 ? 1 : 2;
+                        if (pw >= 135 && (segIdx + levelNum) % enemyModulo === 0) {
+                            const enemyCount = (levelNum >= 3 && rng() < 0.35 && pw >= 210) ? 2 : 1;
+                            for (let e = 0; e < enemyCount; e++) {
+                                const span = Math.max(40, (pw - 24) / enemyCount);
+                                const eMin = px + 8 + e * span;
+                                const eMax = eMin + span - 8;
+                                enemies.push({
+                                    x: Math.round((eMin + eMax) * 0.5) - 16,
+                                    y: py - 24,
+                                    w: 32,
+                                    h: 24,
+                                    minX: Math.round(eMin),
+                                    maxX: Math.max(Math.round(eMin) + 20, Math.round(eMax - 32)),
+                                    vx: (0.85 + diff * 1.05 + ((levelNum % 4) * 0.14)) * ((segIdx + e) % 2 === 0 ? 1 : -1),
+                                    alive: true,
+                                    type: "turtle"
+                                });
+                            }
+                        }
+
+                        if (py >= 360 && (segIdx + patternType) % 2 === 0) {
+                            const pipeH = 38 + ((levelNum + segIdx) % 3) * 14;
+                            pipes.push({ x: px + pw - 54, y: py - pipeH, w: 46, h: pipeH });
+                        }
+                    }
+
+                    if ((segIdx + patternType) % 2 === 0 && py > 255) {
+                        const by = py - 88;
+                        const bx = px + Math.round(pw * 0.5) - 51;
+                        if (patternType === 3) {
+                            bricks.push({ x: bx, y: by, w: 32, h: 32, broken: false });
+                            bricks.push({ x: bx + 34, y: by, w: 32, h: 32, broken: false });
+                            qBlocks.push({ x: bx + 68, y: by, w: 32, h: 32, hit: false });
+                        } else {
+                            bricks.push({ x: bx, y: by, w: 32, h: 32, broken: false });
+                            qBlocks.push({ x: bx + 34, y: by, w: 32, h: 32, hit: false });
+                            bricks.push({ x: bx + 68, y: by, w: 32, h: 32, broken: false });
+                        }
+                    }
+
+                    if ((segIdx + levelNum) % 3 === 1) {
+                        bouncers.push({ x: Math.round(px + pw * 0.5 - 30), y: py - 14, w: 60, h: 14 });
+                    }
+
+                    const gemType = segIdx % 5 === 4 ? "gold" : (isSolo ? "p1" : (segIdx % 2 === 0 ? "p1" : "p2"));
+                    gems.push({ x: Math.round(px + pw / 2), y: py - 30, type: gemType, collected: false });
+
+                    if ((segIdx + levelNum) % 3 === 2 && py > 285) {
+                        const highY = py - 95;
+                        platforms.push({ x: px + 20, y: highY, w: 120, h: 20 });
+                        gems.push({ x: px + 80, y: highY - 28, type: "gold", collected: false });
+                    }
+
+                    if (segIdx > 0 && (segIdx + levelNum) % 5 === 0) {
+                        gems.push({ x: Math.round(px + pw * 0.3), y: py - 32, type: "life", collected: false });
+                    }
+
+                    cursorX = px + pw;
+                    lastY = py;
+                    segIdx++;
+                }
+
+                enemies.push({
+                    x: 240,
+                    y: 476,
+                    w: 32,
+                    h: 24,
+                    minX: 160,
+                    maxX: Math.max(220, startPlatW - 50),
+                    vx: (0.85 + (levelNum % 5) * 0.16) * (levelNum % 2 === 0 ? -1 : 1),
+                    alive: true,
+                    type: "turtle"
+                });
+                bouncers.push({ x: WORLD_W - 400, y: 486, w: 64, h: 14 });
+
+                if (!isSolo) {
+                    const gateColor = (levelNum % 2 === 0) ? "blue" : "pink";
+                    buttons.push({ x: WORLD_W - 320, y: endPlatY - 14, w: 42, h: 14, color: gateColor, pressed: false });
+                    gates.push({ x: WORLD_W - 225, y: endPlatY - 80, w: 20, h: 80, color: gateColor, open: false });
+
+                    const coopX = Math.round(WORLD_W * 0.45);
+                    const coopY = 500;
+                    const midColor = (levelNum % 2 === 0) ? "pink" : "blue";
+                    platforms.push({ x: coopX - 120, y: coopY, w: 280, h: 60 });
+                    buttons.push({ x: coopX - 95, y: coopY - 14, w: 42, h: 14, color: midColor, pressed: false });
+                    gates.push({ x: coopX + 60, y: coopY - 96, w: 22, h: 96, color: midColor, open: false });
+                }
+
+                const ropeGift = isSolo ? null : { x: WORLD_W - 280, y: endPlatY - 30, collected: false };
+
+                return {
+                    name, message,
+                    p1Start: { x: 60, y: 440 },
+                    p2Start: { x: 110, y: 440 },
+                    platforms, movingPlatforms, bouncers, buttons, gates, gems,
+                    pipes, qBlocks, bricks, enemies,
+                    ropeGift,
+                    activeRope: null,
+                    doors: {
+                        p1: { x: isSolo ? WORLD_W - 210 : WORLD_W - 190, y: endPlatY - 65, w: 44, h: 65 },
+                        p2: { x: WORLD_W - 130, y: endPlatY - 65, w: 44, h: 65 }
+                    }
+                };
+            }
+
+            let p1 = { x: 60, y: 440, w: P_W, h: P_H, vx: 0, vy: 0, onGround: false, outfit: "#38bdf8", facing: 1, walkPhase: 0, hasRope: false, invuln: 0 };
+            let p2 = { x: 110, y: 440, w: P_W, h: P_H, vx: 0, vy: 0, onGround: false, outfit: "#f472b6", facing: 1, walkPhase: 0, hasRope: false, invuln: 0 };
+
+            function initBg() {
+                stars = [];
+                for (let i = 0; i < 90; i++) {
+                    stars.push({ x: Math.random() * VIEW_W, y: Math.random() * WORLD_H * 0.75, r: 1 + Math.random() * 2, spd: 1 + Math.random() * 2, phase: Math.random() * Math.PI * 2 });
+                }
+                floatingHearts = [];
+                for (let i = 0; i < 16; i++) {
+                    floatingHearts.push({ x: Math.random() * VIEW_W, y: Math.random() * WORLD_H, s: 10 + Math.random() * 10, vy: 0.25 + Math.random() * 0.35, a: 0.12 + Math.random() * 0.18 });
+                }
+            }
+            initBg();
+
+            function drawCharacterSprite(targetCtx, x, y, w, h, outfitColor, facing, walkPhase, onGround, isMoving, styleObj, scaleFactor, isGirl) {
+                const s = scaleFactor || 1;
+                targetCtx.save();
+                targetCtx.translate(x + w / 2, y + h);
+                targetCtx.scale(facing * s, s);
+
+                const legSwing = isMoving && onGround ? Math.sin(walkPhase) * 5.5 : (onGround ? 0 : 3.5);
+                const hairStyle = (styleObj && styleObj.hairStyle) || (isGirl ? "twintails" : "spiky");
+                const hairColor = (styleObj && styleObj.hairColor) || (isGirl ? "#f472b6" : "#facc15");
+                const skinColor = (styleObj && styleObj.skinColor) || "#ffe4c4";
+                const outline = "#3b1d36";
+                const girlMode = isGirl || hairStyle === "twintails";
+
+                targetCtx.lineJoin = "round";
+                targetCtx.lineCap = "round";
+
+                // Bayangan lembut di bawah kaki agar karakter terasa menapak 3D
+                if (onGround) {
+                    targetCtx.fillStyle = "rgba(15, 23, 42, 0.28)";
+                    targetCtx.beginPath();
+                    targetCtx.ellipse(0, 1.5, 13, 3.6, 0, 0, Math.PI * 2);
+                    targetCtx.fill();
+                }
+
+                // Helper pencahayaan gradasi kulit & rambut
+                const skinGrad = targetCtx.createRadialGradient(-4, -37, 2, 0, -33, 16);
+                skinGrad.addColorStop(0, "#fff5eb");
+                skinGrad.addColorStop(0.55, skinColor);
+                skinGrad.addColorStop(1, "rgba(120, 53, 15, 0.42)");
+
+                const hairGrad = targetCtx.createLinearGradient(-12, -52, 12, -26);
+                hairGrad.addColorStop(0, "#ffffff55");
+                hairGrad.addColorStop(0.25, hairColor);
+                hairGrad.addColorStop(1, "#0f172a55");
+
+                if (hairStyle === "twintails") {
+                    targetCtx.fillStyle = hairColor;
+                    targetCtx.strokeStyle = outline;
+                    targetCtx.lineWidth = 1.8;
+                    targetCtx.beginPath();
+                    targetCtx.moveTo(-12, -37);
+                    targetCtx.quadraticCurveTo(-24, -36, -21, -21);
+                    targetCtx.quadraticCurveTo(-18, -14, -12, -20);
+                    targetCtx.quadraticCurveTo(-15, -28, -10, -33);
+                    targetCtx.closePath();
+                    targetCtx.fill();
+                    targetCtx.stroke();
+                    targetCtx.beginPath();
+                    targetCtx.moveTo(12, -37);
+                    targetCtx.quadraticCurveTo(24, -36, 21, -21);
+                    targetCtx.quadraticCurveTo(18, -14, 12, -20);
+                    targetCtx.quadraticCurveTo(15, -28, 10, -33);
+                    targetCtx.closePath();
+                    targetCtx.fill();
+                    targetCtx.stroke();
+                    targetCtx.fillStyle = "#ec4899";
+                    targetCtx.beginPath();
+                    targetCtx.ellipse(-13, -38, 4.5, 3, -0.4, 0, Math.PI * 2);
+                    targetCtx.ellipse(13, -38, 4.5, 3, 0.4, 0, Math.PI * 2);
+                    targetCtx.fill();
+                    targetCtx.stroke();
+                }
+
+                targetCtx.strokeStyle = outline;
+                targetCtx.lineWidth = 1.6;
+                // Kaki kiri & sepatu bergradasi
+                targetCtx.fillStyle = girlMode ? "#f8fafc" : "#1e3a8a";
+                targetCtx.beginPath();
+                targetCtx.roundRect(-8 - legSwing * 0.5, -10, 6.5, 8, 3);
+                targetCtx.fill();
+                targetCtx.stroke();
+                const shoeGradL = targetCtx.createRadialGradient(-5 - legSwing * 0.5, -3, 0.5, -4.5 - legSwing * 0.5, -2, 5);
+                shoeGradL.addColorStop(0, girlMode ? "#fbcfe8" : "#a16207");
+                shoeGradL.addColorStop(1, girlMode ? "#db2777" : "#451a03");
+                targetCtx.fillStyle = shoeGradL;
+                targetCtx.beginPath();
+                targetCtx.ellipse(-4.5 - legSwing * 0.5, -2, 4.6, 2.9, 0, 0, Math.PI * 2);
+                targetCtx.fill();
+                targetCtx.stroke();
+
+                // Kaki kanan & sepatu bergradasi
+                targetCtx.fillStyle = girlMode ? "#f8fafc" : "#1d4ed8";
+                targetCtx.beginPath();
+                targetCtx.roundRect(1.5 + legSwing * 0.5, -10, 6.5, 8, 3);
+                targetCtx.fill();
+                targetCtx.stroke();
+                const shoeGradR = targetCtx.createRadialGradient(4.5 + legSwing * 0.5, -3, 0.5, 5 + legSwing * 0.5, -2, 5);
+                shoeGradR.addColorStop(0, girlMode ? "#fbcfe8" : "#b45309");
+                shoeGradR.addColorStop(1, girlMode ? "#db2777" : "#451a03");
+                targetCtx.fillStyle = shoeGradR;
+                targetCtx.beginPath();
+                targetCtx.ellipse(5 + legSwing * 0.5, -2, 4.6, 2.9, 0, 0, Math.PI * 2);
+                targetCtx.fill();
+                targetCtx.stroke();
+
+                if (girlMode) {
+                    const dressGrad = targetCtx.createLinearGradient(-12, -23, 12, -7);
+                    dressGrad.addColorStop(0, "#f9a8d4");
+                    dressGrad.addColorStop(0.55, "#f472b6");
+                    dressGrad.addColorStop(1, "#be185d");
+                    targetCtx.fillStyle = dressGrad;
+                    targetCtx.beginPath();
+                    targetCtx.moveTo(-9, -22);
+                    targetCtx.lineTo(9, -22);
+                    targetCtx.lineTo(14.5, -8.5);
+                    targetCtx.quadraticCurveTo(0, -4.5, -14.5, -8.5);
+                    targetCtx.closePath();
+                    targetCtx.fill();
+                    targetCtx.stroke();
+
+                    targetCtx.strokeStyle = "rgba(255,255,255,0.9)";
+                    targetCtx.lineWidth = 2;
+                    targetCtx.beginPath();
+                    targetCtx.moveTo(-12.5, -9.5);
+                    targetCtx.quadraticCurveTo(0, -5.8, 12.5, -9.5);
+                    targetCtx.stroke();
+
+                    // Lipatan gaun halus
+                    targetCtx.strokeStyle = "rgba(157, 23, 77, 0.35)";
+                    targetCtx.lineWidth = 1.2;
+                    targetCtx.beginPath();
+                    targetCtx.moveTo(-3.5, -17); targetCtx.lineTo(-6, -8.5);
+                    targetCtx.moveTo(3.5, -17); targetCtx.lineTo(6, -8.5);
+                    targetCtx.stroke();
+
+                    targetCtx.fillStyle = "#fff";
+                    targetCtx.strokeStyle = outline;
+                    targetCtx.lineWidth = 1.3;
+                    targetCtx.beginPath();
+                    targetCtx.roundRect(-7, -23, 14, 5, 2.5);
+                    targetCtx.fill();
+                    targetCtx.stroke();
+                    targetCtx.fillStyle = "#fb7185";
+                    targetCtx.beginPath();
+                    targetCtx.arc(0, -19, 2.6, 0, Math.PI * 2);
+                    targetCtx.fill();
+                } else {
+                    const shirtGrad = targetCtx.createLinearGradient(-11, -23, 11, -8);
+                    shirtGrad.addColorStop(0, "#7dd3fc");
+                    shirtGrad.addColorStop(0.5, outfitColor || "#38bdf8");
+                    shirtGrad.addColorStop(1, "#0369a1");
+                    targetCtx.fillStyle = shirtGrad;
+                    targetCtx.beginPath();
+                    targetCtx.roundRect(-10.5, -23, 21, 15, 6);
+                    targetCtx.fill();
+                    targetCtx.stroke();
+
+                    // Highlight dada kiri
+                    targetCtx.fillStyle = "rgba(255,255,255,0.22)";
+                    targetCtx.beginPath();
+                    targetCtx.ellipse(-4, -17.5, 4.5, 2.5, -0.35, 0, Math.PI * 2);
+                    targetCtx.fill();
+
+                    targetCtx.fillStyle = "#e0f2fe";
+                    targetCtx.beginPath();
+                    targetCtx.moveTo(-6, -23);
+                    targetCtx.lineTo(0, -18);
+                    targetCtx.lineTo(6, -23);
+                    targetCtx.closePath();
+                    targetCtx.fill();
+
+                    targetCtx.fillStyle = "#78350f";
+                    targetCtx.fillRect(-10, -12, 20, 3.2);
+                    targetCtx.fillStyle = "#facc15";
+                    targetCtx.fillRect(-3, -12.8, 6, 4.8);
+                }
+
+                // Tangan bergradasi kulit
+                targetCtx.fillStyle = skinGrad;
+                targetCtx.strokeStyle = outline;
+                targetCtx.lineWidth = 1.5;
+                targetCtx.beginPath();
+                targetCtx.ellipse(-11.5, -16 + legSwing * 0.25, 3.4, 4.2, 0.35, 0, Math.PI * 2);
+                targetCtx.fill();
+                targetCtx.stroke();
+                targetCtx.beginPath();
+                targetCtx.ellipse(11.5, -16 - legSwing * 0.25, 3.4, 4.2, -0.35, 0, Math.PI * 2);
+                targetCtx.fill();
+                targetCtx.stroke();
+
+                // Kepala bergradasi 3D
+                targetCtx.fillStyle = skinGrad;
+                targetCtx.strokeStyle = outline;
+                targetCtx.lineWidth = 1.8;
+                targetCtx.beginPath();
+                targetCtx.ellipse(0, -33, 14.5, 13, 0, 0, Math.PI * 2);
+                targetCtx.fill();
+                targetCtx.stroke();
+
+                // Rambut + kilau cahaya atas
+                targetCtx.fillStyle = hairColor;
+                targetCtx.strokeStyle = outline;
+                targetCtx.lineWidth = 1.8;
+                if (hairStyle === "spiky") {
+                    targetCtx.beginPath();
+                    targetCtx.moveTo(-14.5, -34);
+                    targetCtx.quadraticCurveTo(-16, -45, -7, -47);
+                    targetCtx.lineTo(-4, -52);
+                    targetCtx.lineTo(1, -46);
+                    targetCtx.lineTo(8, -51);
+                    targetCtx.lineTo(10, -44);
+                    targetCtx.quadraticCurveTo(17, -41, 15, -32);
+                    targetCtx.lineTo(11, -36);
+                    targetCtx.lineTo(7, -33);
+                    targetCtx.lineTo(2, -37);
+                    targetCtx.lineTo(-3, -33);
+                    targetCtx.lineTo(-9, -37);
+                    targetCtx.closePath();
+                    targetCtx.fill();
+                    targetCtx.stroke();
+                } else if (hairStyle === "parted") {
+                    targetCtx.beginPath();
+                    targetCtx.arc(0, -35, 14.5, Math.PI * 0.92, Math.PI * 0.08);
+                    targetCtx.quadraticCurveTo(0, -32, -14, -33);
+                    targetCtx.closePath();
+                    targetCtx.fill();
+                    targetCtx.stroke();
+                } else if (hairStyle === "fluffy") {
+                    targetCtx.beginPath();
+                    targetCtx.arc(-8, -40, 7, 0, Math.PI * 2);
+                    targetCtx.arc(0, -43, 8, 0, Math.PI * 2);
+                    targetCtx.arc(8, -40, 7, 0, Math.PI * 2);
+                    targetCtx.arc(-11, -35, 5.5, 0, Math.PI * 2);
+                    targetCtx.arc(11, -35, 5.5, 0, Math.PI * 2);
+                    targetCtx.fill();
+                    targetCtx.stroke();
+                } else {
+                    targetCtx.beginPath();
+                    targetCtx.arc(0, -35, 14.5, Math.PI, 0);
+                    targetCtx.closePath();
+                    targetCtx.fill();
+                    targetCtx.stroke();
+                }
+
+                // Kilau rambut (hair sheen)
+                targetCtx.strokeStyle = "rgba(255, 255, 255, 0.42)";
+                targetCtx.lineWidth = 2.2;
+                targetCtx.beginPath();
+                targetCtx.arc(-1, -39, 9.5, Math.PI * 1.15, Math.PI * 1.65);
+                targetCtx.stroke();
+
+                // Alis lembut
+                targetCtx.strokeStyle = outline;
+                targetCtx.lineWidth = 1.4;
+                targetCtx.beginPath();
+                targetCtx.moveTo(-4.8 + 2, -35.8); targetCtx.lineTo(-1.2 + 2, -36.3);
+                targetCtx.moveTo(2.2 + 2, -36.3); targetCtx.lineTo(6.2 + 2, -35.8);
+                targetCtx.stroke();
+
+                // Mata ekspresif dengan sklera, iris bergradasi & 2 pantulan cahaya
+                [-4.5 + 2, 4.5 + 2].forEach(ex => {
+                    targetCtx.fillStyle = "#ffffff";
+                    targetCtx.beginPath();
+                    targetCtx.ellipse(ex, -31.2, 2.9, 3.2, 0, 0, Math.PI * 2);
+                    targetCtx.fill();
+
+                    targetCtx.fillStyle = "#1e1b4b";
+                    targetCtx.beginPath();
+                    targetCtx.arc(ex + 0.3, -31, 2.1, 0, Math.PI * 2);
+                    targetCtx.fill();
+
+                    targetCtx.fillStyle = "#38bdf8";
+                    targetCtx.beginPath();
+                    targetCtx.arc(ex + 0.3, -30.3, 1.0, 0, Math.PI * 2);
+                    targetCtx.fill();
+
+                    targetCtx.fillStyle = "#ffffff";
+                    targetCtx.beginPath();
+                    targetCtx.arc(ex - 0.6, -32.2, 0.9, 0, Math.PI * 2);
+                    targetCtx.arc(ex + 1.0, -30.0, 0.45, 0, Math.PI * 2);
+                    targetCtx.fill();
+                });
+
+                // Senyum manis
+                targetCtx.strokeStyle = "#9a3412";
+                targetCtx.lineWidth = 1.4;
+                targetCtx.beginPath();
+                targetCtx.arc(2, -27.2, 2.6, 0.15 * Math.PI, 0.85 * Math.PI);
+                targetCtx.stroke();
+
+                // Pipi merona lembut
+                targetCtx.fillStyle = "rgba(244, 114, 182, 0.38)";
+                targetCtx.beginPath();
+                targetCtx.ellipse(-7 + 2, -27.6, 2.8, 1.4, 0, 0, Math.PI * 2);
+                targetCtx.ellipse(7 + 2, -27.6, 2.8, 1.4, 0, 0, Math.PI * 2);
+                targetCtx.fill();
+
+                targetCtx.restore();
+            }
+
+            function renderPreviewCharacter() {
+                if (!pCtx || !previewCanvas) return;
+                pCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+                const outfit = netMode === "guest" ? "#f472b6" : "#38bdf8";
+                const isGirl = myStyle.hairStyle === "twintails";
+                drawCharacterSprite(pCtx, 25, 34, P_W, P_H, outfit, 1, 0, true, false, myStyle, 1.15, isGirl);
+            }
+
+            function drawOverheadBadge(cx, topY, label, borderColor, highlight, speaking, showMic) {
+                if (!label) return;
+                const text = showMic ? ((speaking ? "🔊 " : "🔇 ") + label) : label;
+                ctx.font = "bold 11px Quicksand, sans-serif";
+                const tw = ctx.measureText(text).width;
+                const bw = Math.max(48, tw + 14);
+                const by = topY - 18;
+                ctx.fillStyle = showMic
+                    ? (speaking ? "rgba(16, 185, 129, 0.85)" : "rgba(127, 29, 29, 0.82)")
+                    : "rgba(15, 23, 42, 0.82)";
+                ctx.beginPath();
+                ctx.roundRect(cx - bw / 2, by - 9, bw, 18, 9);
+                ctx.fill();
+                ctx.strokeStyle = borderColor;
+                ctx.lineWidth = highlight ? 2 : 1.4;
+                ctx.stroke();
+                ctx.fillStyle = "#fff";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(text, cx, by);
+            }
+
+            function drawEmoteBubble(cx, topY, emoji) {
+                if (!emoji) return;
+                const by = topY - 46;
+                ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+                ctx.beginPath();
+                ctx.arc(cx, by, 14, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.font = "16px sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(emoji, cx, by + 1);
+            }
+
+            function triggerEmote(playerNum, emoji) {
+                sfx.emote();
+                if (playerNum === 1) {
+                    p1Emote = { text: emoji, timer: 110 };
+                } else if (playerNum === 2) {
+                    p2Emote = { text: emoji, timer: 110 };
+                } else {
+                    const ep = extraPlayers.find(x => x.slot === playerNum - 1);
+                    if (ep) ep.emote = { text: emoji, timer: 110 };
+                }
+            }
+
+            function setOnlineStatus(msg) {
+                const el = document.getElementById("online-status");
+                if (el) el.textContent = msg;
+            }
+
+            function updateMicUI() {
+                const btn = document.getElementById("btn-mic");
+                if (!btn) return;
+                btn.textContent = isMicOn ? "🎤" : "🎙️";
+                btn.classList.toggle("bg-emerald-500/80", isMicOn);
+                btn.classList.toggle("bg-white/20", !isMicOn);
+            }
+
+            function setupIncomingCallHandler() {
+                if (!peer) return;
+                peer.on("call", function (call) {
+                    voiceCall = call;
+                    try {
+                        if (localStream) {
+                            call.answer(localStream);
+                        } else {
+                            call.answer();
+                        }
+                    } catch (e) {}
+                    call.on("stream", function (remoteStream) {
+                        const audioEl = document.getElementById("remote-audio");
+                        if (audioEl) {
+                            audioEl.srcObject = remoteStream;
+                            audioEl.muted = false;
+                            audioEl.volume = 1;
+                            audioEl.play().catch(function () {});
+                        }
+                    });
+                });
+            }
+
+            function toggleMicrophone() {
+                sfx.init();
+                const audioEl = document.getElementById("remote-audio");
+                if (audioEl) {
+                    audioEl.muted = false;
+                    audioEl.volume = 1;
+                    audioEl.play().catch(function () {});
+                }
+                if (isMicOn) {
+                    isMicOn = false;
+                    if (localStream) {
+                        localStream.getTracks().forEach(t => { t.enabled = false; });
+                    }
+                    updateMicUI();
+                    return;
+                }
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    setOnlineStatus("Browser tidak mendukung mikrofon.");
+                    return;
+                }
+                if (localStream) {
+                    localStream.getTracks().forEach(t => { t.enabled = true; });
+                    isMicOn = true;
+                    updateMicUI();
+                    return;
+                }
+                navigator.mediaDevices.getUserMedia({ audio: true })
+                    .then(function (stream) {
+                        localStream = stream;
+                        isMicOn = true;
+                        updateMicUI();
+                        if (peer && netMode === "host") {
+                            hostConns.forEach(entry => {
+                                if (entry.conn && entry.conn.peer) {
+                                    try { peer.call(entry.conn.peer, stream); } catch (e) {}
+                                }
+                            });
+                        } else if (peer && netMode === "guest" && conn && conn.peer) {
+                            try { peer.call(conn.peer, stream); } catch (e) {}
+                        }
+                    })
+                    .catch(function () {
+                        isMicOn = false;
+                        updateMicUI();
+                        setOnlineStatus("Izin mikrofon ditolak atau tidak tersedia.");
+                    });
+            }
+
+            function genRoomCode() {
+                const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+                let c = "DH-";
+                for (let i = 0; i < 4; i++) c += chars[Math.floor(Math.random() * chars.length)];
+                return c;
+            }
+
+            function sendNet(data) {
+                if (netMode === "host") {
+                    hostConns.forEach(entry => {
+                        if (entry.conn && entry.conn.open) {
+                            try { entry.conn.send(data); } catch (e) {}
+                        }
+                    });
+                } else if (conn && conn.open) {
+                    try { conn.send(data); } catch (e) {}
+                }
+            }
+
+            function broadcastLobby() {
+                const players = [{ slot: 0, name: p1Name }].concat(
+                    hostConns.map(e => ({ slot: e.slot, name: e.name || ("P" + (e.slot + 1)) }))
+                );
+                sendNet({ type: "lobby", players, count: players.length });
+            }
+
+            function cleanupPeer() {
+                hostConns.forEach(entry => {
+                    try { if (entry.conn) entry.conn.close(); } catch (e) {}
+                });
+                hostConns = [];
+                extraPlayers = [];
+                try { if (conn) conn.close(); } catch (e) {}
+                try { if (peer) peer.destroy(); } catch (e) {}
+                conn = null;
+                peer = null;
+            }
+
+            function setupConnectionHandlers(c, slot) {
+                if (netMode === "guest") conn = c;
+                c.on("data", function (data) {
+                    if (!data || typeof data !== "object") return;
+                    if (netMode === "host") {
+                        const entry = hostConns.find(e => e.conn === c);
+                        if (data.type === "hello") {
+                            if (slot === 1) {
+                                if (typeof data.name === "string" && data.name.trim()) p2Name = data.name.trim().slice(0, 14);
+                                if (data.style) p2Style = data.style;
+                            }
+                            if (entry) {
+                                if (typeof data.name === "string" && data.name.trim()) entry.name = data.name.trim().slice(0, 14);
+                                if (data.style) entry.style = data.style;
+                            }
+                            broadcastLobby();
+                        } else if (data.type === "input") {
+                            if (slot === 1) {
+                                keys.p2Left = !!data.left;
+                                keys.p2Right = !!data.right;
+                                keys.p2Jump = !!data.jump;
+                                p2MicActive = !!data.micOn;
+                            } else if (entry) {
+                                entry.left = !!data.left;
+                                entry.right = !!data.right;
+                                entry.jump = !!data.jump;
+                                entry.micOn = !!data.micOn;
+                            }
+                        } else if (data.type === "emote" && data.emoji) {
+                            triggerEmote((slot || 1) + 1, data.emoji);
+                            sendNet({ type: "emote", slot: slot || 1, emoji: data.emoji });
+                        } else if (data.type === "restart") {
+                            startGame(currentLevelIdx);
+                        } else if (data.type === "nextLevel") {
+                            startGame((currentLevelIdx + 1) % TOTAL_LEVELS);
+                        } else if (data.type === "dropRope") {
+                            triggerRopeDrop(2);
+                        }
+                    } else if (netMode === "guest") {
+                        if (data.type === "welcome" && typeof data.slot === "number") {
+                            mySlot = data.slot;
+                        } else if (data.type === "full") {
+                            setOnlineStatus("Kamar sudah penuh (maks 5 pemain).");
+                        } else if (data.type === "lobby") {
+                            setOnlineStatus("Terhubung! Pemain di kamar: " + (data.count || 1) + "/5. Menunggu Host...");
+                        } else if (data.type === "start") {
+                            if (data.p1Name) p1Name = data.p1Name;
+                            if (data.p2Name) p2Name = data.p2Name;
+                            if (data.p1Style) p1Style = data.p1Style;
+                            if (data.p2Style) p2Style = data.p2Style;
+                            startGame(data.levelIdx || 0);
+                        } else if (data.type === "state") {
+                            if (data.p1Name) p1Name = data.p1Name;
+                            if (data.p2Name) p2Name = data.p2Name;
+                            if (data.p1Style) p1Style = data.p1Style;
+                            if (data.p2Style) p2Style = data.p2Style;
+                            if (data.levelIdx !== currentLevelIdx) loadLevel(data.levelIdx);
+                            if (data.p1) {
+                                guestNetTarget.p1 = { x: data.p1.x, y: data.p1.y };
+                                p1.vx = data.p1.vx; p1.vy = data.p1.vy;
+                                p1.facing = data.p1.facing; p1.walkPhase = data.p1.walkPhase;
+                                p1.onGround = data.p1.onGround; p1.hasRope = data.p1.hasRope; p1.invuln = data.p1.invuln;
+                            }
+                            if (data.p2) {
+                                guestNetTarget.p2 = { x: data.p2.x, y: data.p2.y };
+                                p2.vx = data.p2.vx; p2.vy = data.p2.vy;
+                                p2.facing = data.p2.facing; p2.walkPhase = data.p2.walkPhase;
+                                p2.onGround = data.p2.onGround; p2.hasRope = data.p2.hasRope; p2.invuln = data.p2.invuln;
+                            }
+                            if (Array.isArray(data.extras)) {
+                                guestNetTarget.extras = data.extras;
+                                if (extraPlayers.length !== data.extras.length) {
+                                    extraPlayers = data.extras.map(ep => Object.assign({}, ep));
+                                } else {
+                                    data.extras.forEach((ep, i) => {
+                                        const cur = extraPlayers[i];
+                                        if (cur && cur.slot === ep.slot) {
+                                            cur.vx = ep.vx; cur.vy = ep.vy;
+                                            cur.facing = ep.facing; cur.walkPhase = ep.walkPhase;
+                                            cur.onGround = ep.onGround; cur.invuln = ep.invuln;
+                                            cur.micOn = ep.micOn; cur.name = ep.name; cur.style = ep.style; cur.emote = ep.emote;
+                                        }
+                                    });
+                                }
+                            }
+                            if (typeof data.elapsedSec === "number") elapsedSec = data.elapsedSec;
+                            if (typeof data.lives === "number") lives = data.lives;
+                            if (typeof data.p1MicActive === "boolean") p1MicActive = data.p1MicActive;
+                            if (typeof data.p2MicActive === "boolean") p2MicActive = data.p2MicActive;
+                            if (levelData) {
+                                if (Array.isArray(data.gems)) data.gems.forEach((v, i) => { if (levelData.gems[i]) levelData.gems[i].collected = !!v; });
+                                if (Array.isArray(data.buttons)) data.buttons.forEach((v, i) => { if (levelData.buttons[i]) levelData.buttons[i].pressed = !!v; });
+                                if (Array.isArray(data.gates)) data.gates.forEach((v, i) => { if (levelData.gates[i]) levelData.gates[i].open = !!v; });
+                                if (Array.isArray(data.mpX)) data.mpX.forEach((v, i) => { if (levelData.movingPlatforms[i]) levelData.movingPlatforms[i].x = v; });
+                                if (Array.isArray(data.enemiesAlive)) data.enemiesAlive.forEach((v, i) => { if (levelData.enemies && levelData.enemies[i]) levelData.enemies[i].alive = !!v; });
+                                if (Array.isArray(data.bricksBroken)) data.bricksBroken.forEach((v, i) => { if (levelData.bricks && levelData.bricks[i]) levelData.bricks[i].broken = !!v; });
+                                if (levelData.ropeGift && typeof data.ropeGiftCollected === "boolean") levelData.ropeGift.collected = data.ropeGiftCollected;
+                                levelData.activeRope = data.activeRope || null;
+                            }
+                            if (gameState !== "playing") {
+                                gameState = "playing";
+                                document.getElementById("menu-overlay").classList.add("hidden");
+                                document.getElementById("online-panel").classList.add("hidden");
+                                document.getElementById("win-overlay").classList.add("hidden");
+                                document.getElementById("hud").classList.remove("hidden");
+                                updateControlsVisibility();
+                            }
+                            updateHUD();
+                        } else if (data.type === "emote" && data.emoji) {
+                            triggerEmote((data.slot || 0) + 1, data.emoji);
+                        } else if (data.type === "win") {
+                            showWinOverlay();
+                        }
+                    }
+                });
+                c.on("close", function () {
+                    if (netMode === "host") {
+                        hostConns = hostConns.filter(e => e.conn !== c);
+                        extraPlayers = extraPlayers.filter(ep => hostConns.some(e => e.slot === ep.slot));
+                        broadcastLobby();
+                        setOnlineStatus("Seorang pemain keluar. Total: " + (hostConns.length + 1) + "/5");
+                    } else {
+                        setOnlineStatus("Koneksi terputus dari Host.");
+                    }
+                });
+            }
+
+            function clearKeys() {
+                keys.p1Left = keys.p1Right = keys.p1Jump = false;
+                keys.p2Left = keys.p2Right = keys.p2Jump = false;
+            }
+
+            function rectsOverlap(a, b) {
+                return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+            }
+
+            function spawnParticles(x, y, color, count) {
+                for (let i = 0; i < (count || 8); i++) {
+                    particles.push({
+                        x, y,
+                        vx: (Math.random() - 0.5) * 6,
+                        vy: (Math.random() - 0.8) * 6,
+                        r: 2 + Math.random() * 3,
+                        color: color || "#fde047",
+                        life: 1
+                    });
+                }
+            }
+
+            function loadLevel(idx) {
+                currentLevelIdx = Math.max(0, Math.min(TOTAL_LEVELS - 1, idx | 0));
+                levelData = generateLevel(currentLevelIdx + 1);
+                checkpointReached = false;
+                particles = [];
+                p1.x = levelData.p1Start.x; p1.y = levelData.p1Start.y;
+                p1.vx = 0; p1.vy = 0; p1.onGround = false; p1.hasRope = false; p1.invuln = 0;
+                p2.x = levelData.p2Start.x; p2.y = levelData.p2Start.y;
+                p2.vx = 0; p2.vy = 0; p2.onGround = false; p2.hasRope = false; p2.invuln = 0;
+                extraPlayers.forEach((ep, i) => {
+                    ep.x = levelData.p2Start.x + (i + 1) * 26;
+                    ep.y = levelData.p2Start.y;
+                    ep.vx = 0; ep.vy = 0; ep.onGround = false; ep.invuln = 0;
+                });
+                camX = 0;
+                lastHudKey = "";
+                updateHUD();
+            }
+
+            function updateControlsVisibility() {
+                const mabar = document.getElementById("touch-controls-mabar");
+                const local = document.getElementById("touch-controls-local");
+                const emoteBar = document.getElementById("emote-bar");
+                const micBtn = document.getElementById("btn-mic");
+                if (gameState !== "playing") {
+                    mabar.classList.add("hidden");
+                    local.classList.add("hidden");
+                    emoteBar.classList.add("hidden");
+                    return;
+                }
+                if (netMode === "local") {
+                    mabar.classList.add("hidden");
+                    local.classList.remove("hidden");
+                    emoteBar.classList.add("hidden");
+                    micBtn.classList.add("hidden");
+                } else {
+                    mabar.classList.remove("hidden");
+                    local.classList.add("hidden");
+                    if (netMode === "host" || netMode === "guest") {
+                        emoteBar.classList.remove("hidden");
+                        micBtn.classList.remove("hidden");
+                    } else {
+                        emoteBar.classList.add("hidden");
+                        micBtn.classList.add("hidden");
+                    }
+                }
+            }
+
+            function startGame(idx) {
+                sfx.init();
+                clearKeys();
+                lives = 3;
+                elapsedSec = 0;
+                startTime = Date.now();
+                loadLevel(idx);
+                gameState = "playing";
+                document.getElementById("menu-overlay").classList.add("hidden");
+                document.getElementById("online-panel").classList.add("hidden");
+                document.getElementById("win-overlay").classList.add("hidden");
+                document.getElementById("hud").classList.remove("hidden");
+                updateControlsVisibility();
+                updateHUD();
+            }
+
+            function stepPlayer(pl, left, right, jump, isP1) {
+                if (!levelData) return;
+                if (pl.invuln > 0) pl.invuln--;
+
+                const targetVx = (right ? MOVE_SPEED : 0) - (left ? MOVE_SPEED : 0);
+                pl.vx += (targetVx - pl.vx) * (pl.onGround ? 0.35 : 0.22);
+                if (Math.abs(pl.vx) < 0.08 && !left && !right) pl.vx = 0;
+                if (Math.abs(pl.vx) > 0.2) {
+                    pl.facing = pl.vx > 0 ? 1 : -1;
+                    pl.walkPhase += 0.28;
+                }
+
+                if (jump && pl.onGround) {
+                    pl.vy = JUMP_FORCE;
+                    pl.onGround = false;
+                    sfx.jump(isP1);
+                }
+
+                pl.vy = Math.min(16, pl.vy + GRAVITY);
+                pl.x = Math.max(0, Math.min(WORLD_W - pl.w, pl.x + pl.vx));
+
+                // Horizontal gate collision
+                if (netMode !== "solo") {
+                    levelData.gates.forEach(g => {
+                        if (g.open) return;
+                        if (rectsOverlap(pl, g)) {
+                            if (pl.vx > 0) pl.x = g.x - pl.w;
+                            else if (pl.vx < 0) pl.x = g.x + g.w;
+                            pl.vx = 0;
+                        }
+                    });
+                }
+
+                const prevY = pl.y;
+                const wasOnGround = pl.onGround;
+                pl.y += pl.vy;
+                pl.onGround = false;
+
+                const solids = levelData.platforms
+                    .concat(levelData.movingPlatforms)
+                    .concat(levelData.pipes || [])
+                    .concat((levelData.bricks || []).filter(b => !b.broken))
+                    .concat(levelData.qBlocks || []);
+
+                for (let i = 0; i < solids.length; i++) {
+                    const s = solids[i];
+                    if (rectsOverlap(pl, s)) {
+                        if (pl.vy >= 0 && prevY + pl.h <= s.y + 14) {
+                            pl.y = s.y - pl.h;
+                            pl.vy = 0;
+                            pl.onGround = true;
+                            if (!wasOnGround) sfx.land();
+                            if (s.vx) pl.x += s.vx;
+                        } else if (pl.vy < 0 && prevY >= s.y + s.h - 14) {
+                            pl.y = s.y + s.h;
+                            pl.vy = 0;
+                            if (s.hasOwnProperty("hit") && !s.hit) {
+                                s.hit = true;
+                                if (Math.random() < 0.35 && lives < 5) {
+                                    lives++;
+                                    sfx.win();
+                                    spawnParticles(s.x + s.w / 2, s.y, "#fb7185", 10);
+                                } else {
+                                    sfx.gem();
+                                    spawnParticles(s.x + s.w / 2, s.y, "#facc15", 8);
+                                }
+                            } else if (s.hasOwnProperty("broken") && !s.broken) {
+                                s.broken = true;
+                                sfx.land();
+                                spawnParticles(s.x + s.w / 2, s.y + s.h / 2, "#c2410c", 8);
+                            }
+                        }
+                    }
+                }
+
+                (levelData.bouncers || []).forEach(b => {
+                    if (pl.vy >= 0 && rectsOverlap(pl, b) && prevY + pl.h <= b.y + 14) {
+                        pl.y = b.y - pl.h;
+                        pl.vy = JUMP_FORCE * 1.38;
+                        pl.onGround = false;
+                        sfx.bounce();
+                        spawnParticles(b.x + b.w / 2, b.y, "#facc15", 10);
+                    }
+                });
+
+                (levelData.enemies || []).forEach(en => {
+                    if (!en.alive) return;
+                    if (rectsOverlap(pl, en)) {
+                        if (pl.vy > 0 && prevY + pl.h <= en.y + 16) {
+                            en.alive = false;
+                            pl.vy = JUMP_FORCE * 0.72;
+                            sfx.bounce();
+                            spawnParticles(en.x + en.w / 2, en.y + en.h / 2, "#4ade80", 12);
+                        } else if (pl.invuln <= 0) {
+                            lives = Math.max(0, lives - 1);
+                            pl.invuln = 90;
+                            pl.vy = -7;
+                            sfx.playSlide(240, 80, "sawtooth", 0.22, 0.12);
+                            if (lives <= 0) setTimeout(() => startGame(currentLevelIdx), 450);
+                        }
+                    }
+                });
+            }
+
+            function updateCamera() {
+                let targetX = p1.x;
+                if (netMode === "guest") targetX = p2.x;
+                else if (netMode !== "solo") targetX = (p1.x + p2.x) * 0.5;
+                const desired = Math.max(0, Math.min(WORLD_W - VIEW_W, targetX - VIEW_W * 0.42));
+                camX += (desired - camX) * 0.12;
+            }
+
+            function triggerRopeDrop(ownerNum) {
+                if (!levelData || netMode === "solo") return;
+                const owner = ownerNum === 1 ? p1 : p2;
+                const partner = ownerNum === 1 ? p2 : p1;
+                if (!owner.hasRope) return;
+                owner.hasRope = false;
+                sfx.rope();
+                levelData.activeRope = {
+                    x: owner.x + owner.w / 2,
+                    topY: owner.y + owner.h,
+                    bottomY: Math.max(owner.y + owner.h + 20, partner.y + partner.h / 2),
+                    targetX: owner.x,
+                    targetY: owner.y - 6,
+                    partnerNum: ownerNum === 1 ? 2 : 1,
+                    pulling: true,
+                    timer: 140
+                };
+                updateRopeButtonVisibility();
+            }
+
+            function updateRopeButtonVisibility() {
+                const btn = document.getElementById("btn-use-rope");
+                if (!btn) return;
+                const show = gameState === "playing" && netMode !== "solo" && (
+                    (netMode === "host" && p1.hasRope) ||
+                    (netMode === "guest" && p2.hasRope)
+                );
+                btn.classList.toggle("hidden", !show);
+            }
+
+            function updateHUD() {
+                if (!levelData) return;
+                const p1Gems = levelData.gems.filter(g => g.type === "p1");
+                const p2Gems = levelData.gems.filter(g => g.type === "p2");
+                const goldGems = levelData.gems.filter(g => g.type === "gold");
+                const p1C = p1Gems.filter(g => g.collected).length;
+                const p2C = p2Gems.filter(g => g.collected).length;
+                const goldC = goldGems.filter(g => g.collected).length;
+                const mm = String(Math.floor(elapsedSec / 60)).padStart(2, "0");
+                const ss = String(Math.floor(elapsedSec % 60)).padStart(2, "0");
+                const key = [currentLevelIdx, netMode, lives, p1C, p2C, goldC, mm, ss].join("|");
+                if (key === lastHudKey) return;
+                lastHudKey = key;
+
+                document.getElementById("hud-level").textContent = String(currentLevelIdx + 1);
+                document.getElementById("hud-level-name").textContent = "- " + levelData.name;
+                document.getElementById("hud-lives").textContent = "❤️".repeat(Math.max(0, lives));
+                document.getElementById("hud-p1-gems").textContent = p1C + "/" + p1Gems.length;
+                document.getElementById("hud-p2-gems").textContent = p2C + "/" + p2Gems.length;
+                document.getElementById("hud-gold-gems").textContent = goldC + "/" + goldGems.length;
+                document.getElementById("hud-timer").textContent = mm + ":" + ss;
+
+                const p2Wrap = document.getElementById("hud-p2-gems-wrap");
+                if (p2Wrap) p2Wrap.classList.toggle("hidden", netMode === "solo");
+
+                const roleBadge = document.getElementById("hud-role-badge");
+                if (roleBadge) {
+                    roleBadge.classList.remove("hidden");
+                    if (netMode === "solo") roleBadge.textContent = "Mode Sendiri 💙";
+                    else if (netMode === "local") roleBadge.textContent = "Berdua 💙💗";
+                    else if (netMode === "host") roleBadge.textContent = "Host 👑";
+                    else roleBadge.textContent = "Pemain " + (mySlot + 1);
+                }
+            }
+
+            function showWinOverlay() {
+                if (gameState === "win") return;
+                gameState = "win";
+                sfx.win();
+                saveProgress(currentLevelIdx + 2);
+                document.getElementById("win-title").textContent = "Level " + (currentLevelIdx + 1) + " Selesai!";
+                document.getElementById("win-message").textContent = '"' + (levelData ? levelData.message : "") + '"';
+                document.getElementById("win-overlay").classList.remove("hidden");
+                updateControlsVisibility();
+
+                // Di mode online, otomatis lanjut ke level berikutnya setelah 2,5 detik
+                if (netMode === "host") {
+                    if (window._autoNextTimer) clearTimeout(window._autoNextTimer);
+                    window._autoNextTimer = setTimeout(() => {
+                        if (gameState === "win" && netMode === "host") {
+                            const nextIdx = (currentLevelIdx + 1) % TOTAL_LEVELS;
+                            sendNet({ type: "start", levelIdx: nextIdx, p1Name, p2Name, p1Style, p2Style });
+                            startGame(nextIdx);
+                        }
+                    }, 2500);
+                }
+            }
+
+            function update() {
+                animTime += 0.02;
+                if (p1Emote.timer > 0) p1Emote.timer--;
+                if (p2Emote.timer > 0) p2Emote.timer--;
+                floatingHearts.forEach(h => {
+                    h.y -= h.vy;
+                    if (h.y < -20) { h.y = WORLD_H + 20; h.x = Math.random() * VIEW_W; }
+                });
+                if (gameState !== "playing" || !levelData) return;
+
+                if (netMode === "guest") {
+                    const now = Date.now();
+                    if (now - lastNetSend > 30) {
+                        lastNetSend = now;
+                        sendNet({
+                            type: "input",
+                            left: keys.p2Left,
+                            right: keys.p2Right,
+                            jump: keys.p2Jump,
+                            micOn: isMicOn
+                        });
+                    }
+                    // Interpolasi halus agar pergerakan di layar Guest tidak patah-patah
+                    const smooth = 0.32;
+                    if (guestNetTarget.p1) {
+                        if (Math.hypot(guestNetTarget.p1.x - p1.x, guestNetTarget.p1.y - p1.y) > 120) {
+                            p1.x = guestNetTarget.p1.x; p1.y = guestNetTarget.p1.y;
+                        } else {
+                            p1.x += (guestNetTarget.p1.x - p1.x) * smooth;
+                            p1.y += (guestNetTarget.p1.y - p1.y) * smooth;
+                        }
+                    }
+                    if (guestNetTarget.p2) {
+                        if (Math.hypot(guestNetTarget.p2.x - p2.x, guestNetTarget.p2.y - p2.y) > 120) {
+                            p2.x = guestNetTarget.p2.x; p2.y = guestNetTarget.p2.y;
+                        } else {
+                            p2.x += (guestNetTarget.p2.x - p2.x) * smooth;
+                            p2.y += (guestNetTarget.p2.y - p2.y) * smooth;
+                        }
+                    }
+                    if (Array.isArray(guestNetTarget.extras)) {
+                        guestNetTarget.extras.forEach((ep, i) => {
+                            const cur = extraPlayers[i];
+                            if (!cur || cur.slot !== ep.slot) return;
+                            if (Math.hypot(ep.x - cur.x, ep.y - cur.y) > 120) {
+                                cur.x = ep.x; cur.y = ep.y;
+                            } else {
+                                cur.x += (ep.x - cur.x) * smooth;
+                                cur.y += (ep.y - cur.y) * smooth;
+                            }
+                        });
+                    }
+                    updateCamera();
+                    return;
+                }
+
+                elapsedSec = (Date.now() - startTime) / 1000;
+                levelData.movingPlatforms.forEach(mp => {
+                    mp.x += mp.vx;
+                    if (mp.x <= mp.minX || mp.x >= mp.maxX) mp.vx *= -1;
+                });
+
+                (levelData.enemies || []).forEach(en => {
+                    if (!en.alive) return;
+                    en.x += en.vx;
+                    if (en.x <= en.minX || en.x >= en.maxX) en.vx *= -1;
+                });
+
+                stepPlayer(p1, keys.p1Left, keys.p1Right, keys.p1Jump, true);
+                if (netMode !== "solo") {
+                    stepPlayer(p2, keys.p2Left, keys.p2Right, keys.p2Jump, false);
+                    if (p1.vy >= 0 && rectsOverlap(p1, p2) && p1.y + p1.h - p1.vy <= p2.y + 14) {
+                        p1.y = p2.y - p1.h;
+                        p1.vy = 0;
+                        p1.onGround = true;
+                        p1.x += p2.vx * 0.85;
+                    } else if (p2.vy >= 0 && rectsOverlap(p2, p1) && p2.y + p2.h - p2.vy <= p1.y + 14) {
+                        p2.y = p1.y - p2.h;
+                        p2.vy = 0;
+                        p2.onGround = true;
+                        p2.x += p1.vx * 0.85;
+                    }
+
+                    // Checkpoint bersama di tengah level
+                    if (!checkpointReached && (p1.x > WORLD_W * 0.45 || p2.x > WORLD_W * 0.45)) {
+                        checkpointReached = true;
+                        sfx.doorBtn();
+                        spawnParticles(p1.x + p1.w / 2, p1.y, "#f472b6", 12);
+                        spawnParticles(p2.x + p2.w / 2, p2.y, "#38bdf8", 12);
+                    }
+                }
+
+                if (netMode === "solo") {
+                    levelData.buttons.forEach(b => b.pressed = false);
+                    levelData.gates.forEach(g => g.open = true);
+                } else {
+                    levelData.buttons.forEach(b => {
+                        const prev = b.pressed;
+                        b.pressed = rectsOverlap(p1, b) || rectsOverlap(p2, b);
+                        if (b.pressed && !prev) sfx.doorBtn();
+                    });
+                    levelData.gates.forEach(g => {
+                        g.open = levelData.buttons.some(b => b.color === g.color && b.pressed);
+                    });
+                }
+
+                levelData.gems.forEach(g => {
+                    if (g.collected) return;
+                    const box = { x: g.x - 10, y: g.y - 10, w: 20, h: 20 };
+                    const p1Ok = (netMode === "solo" || g.type === "p1" || g.type === "gold" || g.type === "life") && rectsOverlap(p1, box);
+                    const p2Ok = netMode !== "solo" && (g.type === "p2" || g.type === "gold" || g.type === "life") && rectsOverlap(p2, box);
+                    if (p1Ok || p2Ok) {
+                        g.collected = true;
+                        if (g.type === "life") {
+                            lives = Math.min(5, lives + 1);
+                            sfx.win();
+                            spawnParticles(g.x, g.y, "#fb7185", 12);
+                        } else {
+                            sfx.gem();
+                            spawnParticles(g.x, g.y, g.type === "p1" ? "#38bdf8" : (g.type === "p2" ? "#f472b6" : "#facc15"), 10);
+                        }
+                    }
+                });
+
+                function checkPitRespawn(player) {
+                    if (player.y > WORLD_H + 50) {
+                        lives = Math.max(0, lives - 1);
+                        sfx.playSlide(260, 70, "sawtooth", 0.28, 0.14);
+                        if (lives <= 0) {
+                            player.vy = 0;
+                            player.y = WORLD_H + 50;
+                            setTimeout(() => startGame(currentLevelIdx), 450);
+                        } else {
+                            let spawnX = checkpointReached ? Math.max(WORLD_W * 0.42, player.x - 140) : Math.max(40, player.x - 140);
+                            let spawnY = 220;
+                            const allPlats = levelData.platforms || [];
+                            let bestDist = Infinity;
+                            for (let i = 0; i < allPlats.length; i++) {
+                                const pl = allPlats[i];
+                                if (pl.x <= player.x + 20) {
+                                    const d = Math.abs((pl.x + pl.w / 2) - spawnX);
+                                    if (d < bestDist) {
+                                        bestDist = d;
+                                        spawnX = pl.x + Math.min(pl.w - player.w, Math.max(10, pl.w * 0.4));
+                                        spawnY = pl.y - player.h - 30;
+                                    }
+                                }
+                            }
+                            player.x = spawnX;
+                            player.y = Math.min(spawnY, 260);
+                            player.vx = 0;
+                            player.vy = 0;
+                            player.onGround = false;
+                            player.invuln = 90;
+                            spawnParticles(player.x + player.w / 2, player.y + player.h / 2, "#fde047", 14);
+                        }
+                    }
+                }
+                checkPitRespawn(p1);
+                if (netMode !== "solo") checkPitRespawn(p2);
+
+                if (netMode !== "solo" && levelData.ropeGift && !levelData.ropeGift.collected) {
+                    const rg = levelData.ropeGift;
+                    const rgBox = { x: rg.x - 14, y: rg.y - 14, w: 28, h: 28 };
+                    if (rectsOverlap(p1, rgBox)) {
+                        rg.collected = true;
+                        p1.hasRope = true;
+                        sfx.gem();
+                        spawnParticles(rg.x, rg.y, "#facc15", 12);
+                        updateRopeButtonVisibility();
+                    } else if (rectsOverlap(p2, rgBox)) {
+                        rg.collected = true;
+                        p2.hasRope = true;
+                        sfx.gem();
+                        spawnParticles(rg.x, rg.y, "#facc15", 12);
+                        updateRopeButtonVisibility();
+                    }
+                }
+
+                if (levelData.activeRope) {
+                    const rope = levelData.activeRope;
+                    rope.timer--;
+                    const partner = rope.partnerNum === 1 ? p1 : p2;
+                    if (rope.pulling) {
+                        const dx = rope.targetX - partner.x;
+                        const dy = rope.targetY - partner.y;
+                        const dist = Math.hypot(dx, dy);
+                        if (dist > 10) {
+                            partner.x += (dx / dist) * 6.5;
+                            partner.y += (dy / dist) * 6.5;
+                            partner.vx = 0;
+                            partner.vy = 0;
+                            partner.onGround = false;
+                            rope.bottomY = Math.max(rope.topY + 20, partner.y + partner.h * 0.5);
+                        } else {
+                            partner.x = rope.targetX;
+                            partner.y = rope.targetY;
+                            partner.vy = -2;
+                            rope.pulling = false;
+                            spawnParticles(partner.x + partner.w / 2, partner.y + partner.h / 2, "#facc15", 14);
+                        }
+                    }
+                    if (rope.timer <= 0) levelData.activeRope = null;
+                }
+
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const pt = particles[i];
+                    pt.x += pt.vx; pt.y += pt.vy; pt.life -= 0.03;
+                    if (pt.life <= 0) particles.splice(i, 1);
+                }
+
+                updateCamera();
+
+                const won = netMode === "solo"
+                    ? rectsOverlap(p1, levelData.doors.p1)
+                    : (rectsOverlap(p1, levelData.doors.p1) && rectsOverlap(p2, levelData.doors.p2));
+                if (won) {
+                    showWinOverlay();
+                    if (netMode === "host") sendNet({ type: "win" });
+                }
+
+                if (netMode === "host") {
+                    hostConns.forEach(entry => {
+                        if (entry.slot >= 2) {
+                            let ep = extraPlayers.find(x => x.slot === entry.slot);
+                            if (!ep) {
+                                ep = {
+                                    slot: entry.slot,
+                                    x: levelData.p2Start.x + entry.slot * 26,
+                                    y: levelData.p2Start.y,
+                                    w: P_W, h: P_H, vx: 0, vy: 0,
+                                    onGround: false, facing: 1, walkPhase: 0,
+                                    outfit: EXTRA_OUTFITS[entry.slot] || "#a78bfa",
+                                    name: entry.name || ("P" + (entry.slot + 1)),
+                                    style: entry.style || myStyle,
+                                    invuln: 0, micOn: false, emote: { text: "", timer: 0 }
+                                };
+                                extraPlayers.push(ep);
+                            }
+                            ep.name = entry.name || ep.name;
+                            ep.style = entry.style || ep.style;
+                            ep.micOn = !!entry.micOn;
+                            if (ep.emote && ep.emote.timer > 0) ep.emote.timer--;
+                            stepPlayer(ep, entry.left, entry.right, entry.jump, false);
+                            checkPitRespawn(ep);
+                        }
+                    });
+                }
+
+                if (netMode === "host") {
+                    const now = Date.now();
+                    if (now - lastNetSend > 40) {
+                        lastNetSend = now;
+                        sendNet({
+                            type: "state", levelIdx: currentLevelIdx,
+                            p1, p2, extras: extraPlayers,
+                            p1Name, p2Name, p1Style, p2Style, elapsedSec, lives,
+                            p1MicActive: isMicOn,
+                            p2MicActive: p2MicActive,
+                            gems: levelData.gems.map(g => g.collected),
+                            buttons: levelData.buttons.map(b => b.pressed),
+                            gates: levelData.gates.map(g => g.open),
+                            mpX: levelData.movingPlatforms.map(mp => mp.x),
+                            enemiesAlive: (levelData.enemies || []).map(e => e.alive),
+                            bricksBroken: (levelData.bricks || []).map(b => b.broken),
+                            ropeGiftCollected: levelData.ropeGift ? levelData.ropeGift.collected : false,
+                            activeRope: levelData.activeRope
+                        });
+                    }
+                }
+                updateRopeButtonVisibility();
+                updateHUD();
+            }
+
+            function draw() {
+                ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+                ctx.save();
+                ctx.translate(offsetX, offsetY);
+                ctx.scale(scale, scale);
+
+                const theme = currentLevelIdx % 4;
+                const skyGrad = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+                if (theme === 0) {
+                    skyGrad.addColorStop(0, "#0c4a6e");
+                    skyGrad.addColorStop(0.28, "#0284c7");
+                    skyGrad.addColorStop(0.62, "#7dd3fc");
+                    skyGrad.addColorStop(0.86, "#e0f2fe");
+                    skyGrad.addColorStop(1, "#fef3c7");
+                } else if (theme === 1) {
+                    skyGrad.addColorStop(0, "#020617");
+                    skyGrad.addColorStop(0.32, "#0f172a");
+                    skyGrad.addColorStop(0.68, "#1e1b4b");
+                    skyGrad.addColorStop(0.88, "#4c1d95");
+                    skyGrad.addColorStop(1, "#701a75");
+                } else if (theme === 2) {
+                    skyGrad.addColorStop(0, "#050114");
+                    skyGrad.addColorStop(0.35, "#1e1b4b");
+                    skyGrad.addColorStop(0.7, "#4c1d95");
+                    skyGrad.addColorStop(0.9, "#831843");
+                    skyGrad.addColorStop(1, "#be123c");
+                } else {
+                    skyGrad.addColorStop(0, "#022c22");
+                    skyGrad.addColorStop(0.35, "#064e3b");
+                    skyGrad.addColorStop(0.7, "#059669");
+                    skyGrad.addColorStop(0.9, "#6ee7b7");
+                    skyGrad.addColorStop(1, "#ecfdf5");
+                }
+                ctx.fillStyle = skyGrad;
+                ctx.fillRect(0, 0, VIEW_W, WORLD_H);
+
+                stars.forEach(s => {
+                    const sx = (s.x - camX * 0.12 + VIEW_W * 2) % VIEW_W;
+                    const baseAlpha = (theme === 1 || theme === 2) ? 0.55 : 0.08;
+                    const alpha = baseAlpha + 0.45 * Math.abs(Math.sin(animTime * s.spd + s.phase));
+                    ctx.fillStyle = "rgba(255,255,255," + alpha.toFixed(2) + ")";
+                    ctx.beginPath(); ctx.arc(sx, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+                });
+
+                if (theme === 0) {
+                    const sunX = 780 - (camX * 0.03);
+                    const sunY = 102;
+                    const sunGlow = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 210);
+                    sunGlow.addColorStop(0, "rgba(255, 251, 235, 1)");
+                    sunGlow.addColorStop(0.16, "rgba(254, 240, 138, 0.75)");
+                    sunGlow.addColorStop(0.42, "rgba(253, 224, 71, 0.2)");
+                    sunGlow.addColorStop(1, "rgba(253, 224, 71, 0)");
+                    ctx.fillStyle = sunGlow;
+                    ctx.beginPath(); ctx.arc(sunX, sunY, 210, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = "#fffbeb";
+                    ctx.beginPath(); ctx.arc(sunX, sunY, 32, 0, Math.PI * 2); ctx.fill();
+
+                    const drawCloud4K = (cx, cy, sc) => {
+                        ctx.fillStyle = "rgba(186, 230, 253, 0.55)";
+                        ctx.beginPath();
+                        ctx.ellipse(cx + 22 * sc, cy + 10 * sc, 42 * sc, 11 * sc, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+                        ctx.beginPath();
+                        ctx.arc(cx, cy, 19 * sc, 0, Math.PI * 2);
+                        ctx.arc(cx + 20 * sc, cy - 11 * sc, 25 * sc, 0, Math.PI * 2);
+                        ctx.arc(cx + 46 * sc, cy - 3 * sc, 19 * sc, 0, Math.PI * 2);
+                        ctx.arc(cx + 24 * sc, cy + 5 * sc, 18 * sc, 0, Math.PI * 2);
+                        ctx.fill();
+                    };
+                    for (let i = 0; i < 4; i++) {
+                        const clX = ((i * 300 + 90 - camX * 0.06 - animTime * 7) % (VIEW_W + 280) + (VIEW_W + 280)) % (VIEW_W + 280) - 140;
+                        drawCloud4K(clX, 78 + (i % 2) * 44, 0.8 + (i % 3) * 0.22);
+                    }
+
+                    const pBack = (camX * 0.06) % 520;
+                    for (let mx = -pBack - 520; mx < VIEW_W + 520; mx += 520) {
+                        const mgb = ctx.createLinearGradient(mx, 185, mx, WORLD_H - 60);
+                        mgb.addColorStop(0, "#94a3b8");
+                        mgb.addColorStop(1, "#64748b");
+                        ctx.fillStyle = mgb;
+                        ctx.beginPath();
+                        ctx.moveTo(mx, WORLD_H - 55);
+                        ctx.lineTo(mx + 185, 200);
+                        ctx.lineTo(mx + 345, 275);
+                        ctx.lineTo(mx + 520, WORLD_H - 55);
+                        ctx.closePath();
+                        ctx.fill();
+                    }
+
+                    const pFar = (camX * 0.12) % 480;
+                    for (let mx = -pFar - 480; mx < VIEW_W + 480; mx += 480) {
+                        const mg = ctx.createLinearGradient(mx, 150, mx, WORLD_H - 55);
+                        mg.addColorStop(0, "#475569");
+                        mg.addColorStop(0.55, "#334155");
+                        mg.addColorStop(1, "#1e293b");
+                        ctx.fillStyle = mg;
+                        ctx.beginPath();
+                        ctx.moveTo(mx, WORLD_H - 55);
+                        ctx.lineTo(mx + 240, 150);
+                        ctx.lineTo(mx + 480, WORLD_H - 55);
+                        ctx.closePath();
+                        ctx.fill();
+
+                        ctx.fillStyle = "rgba(15, 23, 42, 0.42)";
+                        ctx.beginPath();
+                        ctx.moveTo(mx + 240, 150);
+                        ctx.lineTo(mx + 480, WORLD_H - 55);
+                        ctx.lineTo(mx + 258, WORLD_H - 55);
+                        ctx.closePath();
+                        ctx.fill();
+
+                        const sg = ctx.createLinearGradient(mx + 180, 150, mx + 290, 265);
+                        sg.addColorStop(0, "#ffffff");
+                        sg.addColorStop(1, "#cbd5e1");
+                        ctx.fillStyle = sg;
+                        ctx.beginPath();
+                        ctx.moveTo(mx + 168, 254);
+                        ctx.lineTo(mx + 240, 150);
+                        ctx.lineTo(mx + 312, 254);
+                        ctx.lineTo(mx + 276, 238);
+                        ctx.lineTo(mx + 246, 262);
+                        ctx.lineTo(mx + 216, 236);
+                        ctx.lineTo(mx + 188, 256);
+                        ctx.closePath();
+                        ctx.fill();
+                    }
+
+                    const mist = ctx.createLinearGradient(0, WORLD_H - 195, 0, WORLD_H - 55);
+                    mist.addColorStop(0, "rgba(224, 242, 254, 0)");
+                    mist.addColorStop(1, "rgba(224, 242, 254, 0.65)");
+                    ctx.fillStyle = mist;
+                    ctx.fillRect(0, WORLD_H - 195, VIEW_W, 140);
+
+                    const pMid = (camX * 0.24) % 340;
+                    const hillGrad = ctx.createLinearGradient(0, WORLD_H - 195, 0, WORLD_H - 50);
+                    hillGrad.addColorStop(0, "#4ade80");
+                    hillGrad.addColorStop(0.45, "#16a34a");
+                    hillGrad.addColorStop(1, "#052e16");
+                    ctx.fillStyle = hillGrad;
+                    for (let bx = -pMid - 340; bx < VIEW_W + 340; bx += 340) {
+                        ctx.beginPath();
+                        ctx.arc(bx + 170, WORLD_H - 25, 195, Math.PI, 0);
+                        ctx.fill();
+                    }
+
+                    const riverGrad = ctx.createLinearGradient(0, WORLD_H - 66, 0, WORLD_H);
+                    riverGrad.addColorStop(0, "#0284c7");
+                    riverGrad.addColorStop(0.35, "#0ea5e9");
+                    riverGrad.addColorStop(0.75, "#0369a1");
+                    riverGrad.addColorStop(1, "#082f49");
+                    ctx.fillStyle = riverGrad;
+                    ctx.fillRect(0, WORLD_H - 66, VIEW_W, 66);
+
+                    const refl = ctx.createLinearGradient(sunX - 110, WORLD_H - 66, sunX + 110, WORLD_H);
+                    refl.addColorStop(0, "rgba(254, 240, 138, 0)");
+                    refl.addColorStop(0.5, "rgba(254, 249, 195, 0.35)");
+                    refl.addColorStop(1, "rgba(254, 240, 138, 0)");
+                    ctx.fillStyle = refl;
+                    ctx.fillRect(sunX - 110, WORLD_H - 66, 220, 66);
+
+                    ctx.strokeStyle = "rgba(255, 255, 255, 0.52)";
+                    ctx.lineWidth = 2;
+                    for (let rx = -((camX * 0.55 + animTime * 55) % 130); rx < VIEW_W + 130; rx += 130) {
+                        ctx.beginPath();
+                        ctx.moveTo(rx, WORLD_H - 48); ctx.lineTo(rx + 46, WORLD_H - 48);
+                        ctx.moveTo(rx + 26, WORLD_H - 30); ctx.lineTo(rx + 84, WORLD_H - 30);
+                        ctx.moveTo(rx + 8, WORLD_H - 12); ctx.lineTo(rx + 60, WORLD_H - 12);
+                        ctx.stroke();
+                    }
+                } else if (theme === 1) {
+                    const moonX = 820 - (camX * 0.03);
+                    const moonGlow = ctx.createRadialGradient(moonX, 95, 10, moonX, 95, 140);
+                    moonGlow.addColorStop(0, "rgba(254, 249, 195, 0.95)");
+                    moonGlow.addColorStop(0.32, "rgba(226, 232, 240, 0.28)");
+                    moonGlow.addColorStop(1, "rgba(226, 232, 240, 0)");
+                    ctx.fillStyle = moonGlow;
+                    ctx.beginPath(); ctx.arc(moonX, 95, 140, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = "#fef9c3";
+                    ctx.beginPath(); ctx.arc(moonX, 95, 28, 0, Math.PI * 2); ctx.fill();
+
+                    const pFarCity = (camX * 0.1) % 320;
+                    ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+                    for (let fx = -pFarCity - 320; fx < VIEW_W + 320; fx += 320) {
+                        ctx.fillRect(fx, WORLD_H - 255, 62, 255);
+                        ctx.fillRect(fx + 70, WORLD_H - 325, 56, 325);
+                        ctx.fillRect(fx + 140, WORLD_H - 220, 74, 220);
+                        ctx.fillRect(fx + 226, WORLD_H - 290, 68, 290);
+                    }
+
+                    const pCity = (camX * 0.24) % 360;
+                    const heights = [190, 285, 150, 335, 225, 260];
+                    for (let cx = -pCity - 360; cx < VIEW_W + 360; cx += 360) {
+                        heights.forEach((bh, idx) => {
+                            const bw = 54;
+                            const bx = cx + idx * 60;
+                            const by = WORLD_H - bh;
+                            const bGrad = ctx.createLinearGradient(bx, by, bx + bw, by);
+                            bGrad.addColorStop(0, "#020617");
+                            bGrad.addColorStop(0.65, "#0f172a");
+                            bGrad.addColorStop(1, "#334155");
+                            ctx.fillStyle = bGrad;
+                            ctx.fillRect(bx, by, bw, bh);
+                            ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+                            ctx.lineWidth = 1;
+                            ctx.strokeRect(bx, by, bw, bh);
+
+                            if (bh >= 250) {
+                                ctx.strokeStyle = "#94a3b8";
+                                ctx.lineWidth = 1.5;
+                                ctx.beginPath();
+                                ctx.moveTo(bx + bw / 2, by);
+                                ctx.lineTo(bx + bw / 2, by - 24);
+                                ctx.stroke();
+                                if (Math.sin(animTime * 4 + idx) > 0) {
+                                    ctx.fillStyle = "#ef4444";
+                                    ctx.beginPath();
+                                    ctx.arc(bx + bw / 2, by - 26, 3.2, 0, Math.PI * 2);
+                                    ctx.fill();
+                                }
+                            }
+
+                            for (let wy = by + 16; wy < WORLD_H - 28; wy += 22) {
+                                for (let wx = bx + 9; wx < bx + bw - 9; wx += 15) {
+                                    const lit = ((wx + wy + idx * 7) % 3) !== 0;
+                                    ctx.fillStyle = lit ? "rgba(253, 224, 71, 0.85)" : "rgba(30, 41, 59, 0.65)";
+                                    ctx.fillRect(wx, wy, 7, 11);
+                                }
+                            }
+                        });
+                    }
+                    const cityMist = ctx.createLinearGradient(0, WORLD_H - 120, 0, WORLD_H);
+                    cityMist.addColorStop(0, "rgba(112, 26, 117, 0)");
+                    cityMist.addColorStop(1, "rgba(112, 26, 117, 0.48)");
+                    ctx.fillStyle = cityMist;
+                    ctx.fillRect(0, WORLD_H - 120, VIEW_W, 120);
+                } else if (theme === 2) {
+                    const neb1 = ctx.createRadialGradient(VIEW_W * 0.65, 190, 20, VIEW_W * 0.65, 190, 320);
+                    neb1.addColorStop(0, "rgba(236, 72, 153, 0.34)");
+                    neb1.addColorStop(0.5, "rgba(139, 92, 246, 0.18)");
+                    neb1.addColorStop(1, "rgba(15, 7, 40, 0)");
+                    ctx.fillStyle = neb1;
+                    ctx.fillRect(0, 0, VIEW_W, WORLD_H);
+
+                    const neb2 = ctx.createRadialGradient(VIEW_W * 0.25, 340, 15, VIEW_W * 0.25, 340, 260);
+                    neb2.addColorStop(0, "rgba(56, 189, 248, 0.2)");
+                    neb2.addColorStop(1, "rgba(15, 7, 40, 0)");
+                    ctx.fillStyle = neb2;
+                    ctx.fillRect(0, 0, VIEW_W, WORLD_H);
+
+                    const mX = 210, mY = 110;
+                    const cGlow = ctx.createRadialGradient(mX, mY, 10, mX, mY, 95);
+                    cGlow.addColorStop(0, "rgba(254, 240, 138, 0.55)");
+                    cGlow.addColorStop(1, "rgba(254, 240, 138, 0)");
+                    ctx.fillStyle = cGlow;
+                    ctx.beginPath(); ctx.arc(mX, mY, 95, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = "#fef08a";
+                    ctx.beginPath(); ctx.arc(mX, mY, 30, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = "#180b3b";
+                    ctx.beginPath(); ctx.arc(mX + 12, mY - 8, 26, 0, Math.PI * 2); ctx.fill();
+                } else {
+                    const ray = ctx.createRadialGradient(VIEW_W * 0.28, 0, 20, VIEW_W * 0.28, 0, 480);
+                    ray.addColorStop(0, "rgba(254, 249, 195, 0.36)");
+                    ray.addColorStop(1, "rgba(16, 185, 129, 0)");
+                    ctx.fillStyle = ray;
+                    ctx.fillRect(0, 0, VIEW_W, WORLD_H);
+
+                    ctx.fillStyle = "rgba(254, 249, 195, 0.08)";
+                    for (let i = 0; i < 3; i++) {
+                        ctx.beginPath();
+                        ctx.moveTo(140 + i * 240, 0);
+                        ctx.lineTo(240 + i * 240, 0);
+                        ctx.lineTo(420 + i * 240, WORLD_H);
+                        ctx.lineTo(260 + i * 240, WORLD_H);
+                        ctx.closePath();
+                        ctx.fill();
+                    }
+
+                    const pTreeFar = (camX * 0.14) % 200;
+                    for (let tx = -pTreeFar - 200; tx < VIEW_W + 200; tx += 100) {
+                        ctx.fillStyle = "#064e3b";
+                        ctx.beginPath();
+                        ctx.moveTo(tx + 50, 210);
+                        ctx.lineTo(tx + 6, WORLD_H);
+                        ctx.lineTo(tx + 94, WORLD_H);
+                        ctx.closePath();
+                        ctx.fill();
+                    }
+
+                    const pTree = (camX * 0.28) % 240;
+                    for (let tx = -pTree - 240; tx < VIEW_W + 240; tx += 120) {
+                        ctx.fillStyle = "#065f46";
+                        ctx.beginPath();
+                        ctx.moveTo(tx + 60, 232);
+                        ctx.lineTo(tx + 8, WORLD_H);
+                        ctx.lineTo(tx + 112, WORLD_H);
+                        ctx.closePath();
+                        ctx.fill();
+                        ctx.fillStyle = "#047857";
+                        ctx.beginPath();
+                        ctx.moveTo(tx + 60, 282);
+                        ctx.lineTo(tx + 18, WORLD_H);
+                        ctx.lineTo(tx + 102, WORLD_H);
+                        ctx.closePath();
+                        ctx.fill();
+                    }
+                    const fMist = ctx.createLinearGradient(0, WORLD_H - 135, 0, WORLD_H);
+                    fMist.addColorStop(0, "rgba(236, 253, 245, 0)");
+                    fMist.addColorStop(1, "rgba(236, 253, 245, 0.45)");
+                    ctx.fillStyle = fMist;
+                    ctx.fillRect(0, WORLD_H - 135, VIEW_W, 135);
+                }
+
+                floatingHearts.forEach(h => {
+                    const hx = (h.x - camX * 0.25 + VIEW_W * 2) % VIEW_W;
+                    ctx.globalAlpha = h.a;
+                    ctx.font = h.s + "px sans-serif";
+                    ctx.fillText("❤", hx, h.y);
+                });
+                ctx.globalAlpha = 1;
+
+                ctx.save();
+                ctx.translate(-camX, 0);
+
+                if (levelData) {
+                    ctx.fillStyle = "rgba(255,255,255,0.22)";
+                    ctx.strokeStyle = "rgba(255,255,255,0.5)";
+                    ctx.lineWidth = 2;
+                    levelData.platforms.concat(levelData.movingPlatforms).forEach(pl => {
+                        if (pl.x + pl.w < camX - 60 || pl.x > camX + VIEW_W + 60) return;
+                        ctx.beginPath(); ctx.roundRect(pl.x, pl.y, pl.w, pl.h, 8); ctx.fill(); ctx.stroke();
+                    });
+
+                    (levelData.pipes || []).forEach(pipe => {
+                        if (pipe.x + pipe.w < camX - 60 || pipe.x > camX + VIEW_W + 60) return;
+                        ctx.fillStyle = "#16a34a";
+                        ctx.strokeStyle = "#14532d";
+                        ctx.lineWidth = 2;
+                        ctx.fillRect(pipe.x + 4, pipe.y + 14, pipe.w - 8, pipe.h - 14);
+                        ctx.strokeRect(pipe.x + 4, pipe.y + 14, pipe.w - 8, pipe.h - 14);
+                        ctx.fillStyle = "#22c55e";
+                        ctx.beginPath(); ctx.roundRect(pipe.x, pipe.y, pipe.w, 16, 4); ctx.fill(); ctx.stroke();
+                    });
+
+                    (levelData.bricks || []).forEach(br => {
+                        if (br.broken || br.x + br.w < camX - 60 || br.x > camX + VIEW_W + 60) return;
+                        ctx.fillStyle = "#c2410c";
+                        ctx.strokeStyle = "#431407";
+                        ctx.lineWidth = 2;
+                        ctx.fillRect(br.x, br.y, br.w, br.h);
+                        ctx.strokeRect(br.x, br.y, br.w, br.h);
+                        ctx.beginPath();
+                        ctx.moveTo(br.x, br.y + br.h / 2);
+                        ctx.lineTo(br.x + br.w, br.y + br.h / 2);
+                        ctx.moveTo(br.x + br.w / 2, br.y);
+                        ctx.lineTo(br.x + br.w / 2, br.y + br.h / 2);
+                        ctx.stroke();
+                    });
+
+                    (levelData.qBlocks || []).forEach(qb => {
+                        if (qb.x + qb.w < camX - 60 || qb.x > camX + VIEW_W + 60) return;
+                        ctx.fillStyle = qb.hit ? "#78716c" : "#f59e0b";
+                        ctx.strokeStyle = "#451a03";
+                        ctx.lineWidth = 2;
+                        ctx.beginPath(); ctx.roundRect(qb.x, qb.y, qb.w, qb.h, 5); ctx.fill(); ctx.stroke();
+                        ctx.fillStyle = qb.hit ? "#d6d3d1" : "#fff";
+                        ctx.font = "bold 20px Quicksand, sans-serif";
+                        ctx.textAlign = "center";
+                        ctx.textBaseline = "middle";
+                        ctx.fillText(qb.hit ? "•" : "?", qb.x + qb.w / 2, qb.y + qb.h / 2 + 1);
+                    });
+
+                    (levelData.enemies || []).forEach(en => {
+                        if (!en.alive || en.x + en.w < camX - 60 || en.x > camX + VIEW_W + 60) return;
+                        const cx = en.x + en.w / 2;
+                        const cy = en.y + en.h / 2;
+                        const dir = en.vx >= 0 ? 1 : -1;
+                        const step = Math.sin(animTime * 11) * 2.2;
+
+                        ctx.save();
+                        ctx.translate(cx, cy);
+                        ctx.scale(dir, 1);
+
+                        const drawFoot = (fx, fy, swing) => {
+                            const fg = ctx.createRadialGradient(fx - 1, fy - 2, 0.5, fx, fy, 6.5);
+                            fg.addColorStop(0, "#a3e635");
+                            fg.addColorStop(0.65, "#4d7c0f");
+                            fg.addColorStop(1, "#1a2e05");
+                            ctx.fillStyle = fg;
+                            ctx.strokeStyle = "#0f172a";
+                            ctx.lineWidth = 1.4;
+                            ctx.beginPath();
+                            ctx.ellipse(fx + swing, fy, 5.2, 3.8, 0, 0, Math.PI * 2);
+                            ctx.fill();
+                            ctx.stroke();
+
+                            ctx.fillStyle = "#fef08a";
+                            ctx.beginPath();
+                            ctx.arc(fx + swing + 3.4, fy - 1.2, 1.1, 0, Math.PI * 2);
+                            ctx.arc(fx + swing + 3.8, fy + 1.3, 1.1, 0, Math.PI * 2);
+                            ctx.fill();
+                        };
+
+                        drawFoot(-9, 9.5, -step);
+                        drawFoot(1, 10.5, step);
+                        drawFoot(8.5, 8.8, -step * 0.7);
+
+                        const bellyGrad = ctx.createLinearGradient(-12, 0, 10, 10);
+                        bellyGrad.addColorStop(0, "#fef08a");
+                        bellyGrad.addColorStop(0.6, "#eab308");
+                        bellyGrad.addColorStop(1, "#854d0e");
+                        ctx.fillStyle = bellyGrad;
+                        ctx.strokeStyle = "#3f2e0a";
+                        ctx.lineWidth = 1.5;
+                        ctx.beginPath();
+                        ctx.ellipse(-1, 6.5, 11.5, 6.2, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.stroke();
+
+                        const shellGrad = ctx.createRadialGradient(-5, -8, 2, -2, 1, 16);
+                        shellGrad.addColorStop(0, "#86efac");
+                        shellGrad.addColorStop(0.38, "#16a34a");
+                        shellGrad.addColorStop(0.82, "#14532d");
+                        shellGrad.addColorStop(1, "#052e16");
+                        ctx.fillStyle = shellGrad;
+                        ctx.strokeStyle = "#052e16";
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        ctx.ellipse(-2, 2.5, 13.5, 10.8, 0, Math.PI, 0, false);
+                        ctx.quadraticCurveTo(11.5, 7.5, -15.5, 7.5);
+                        ctx.closePath();
+                        ctx.fill();
+                        ctx.stroke();
+
+                        ctx.strokeStyle = "rgba(187, 247, 208, 0.55)";
+                        ctx.lineWidth = 1.2;
+                        ctx.beginPath();
+                        ctx.moveTo(-11, 2.5);
+                        ctx.lineTo(-6, -4.5);
+                        ctx.lineTo(3, -4.5);
+                        ctx.lineTo(8, 2.5);
+                        ctx.moveTo(-6, -4.5);
+                        ctx.lineTo(-8, 7);
+                        ctx.moveTo(3, -4.5);
+                        ctx.lineTo(5, 7);
+                        ctx.stroke();
+
+                        ctx.fillStyle = "rgba(255, 255, 255, 0.28)";
+                        ctx.beginPath();
+                        ctx.ellipse(-6.5, -4.8, 4.5, 2.2, -0.45, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        const headGrad = ctx.createRadialGradient(10, -7, 1.5, 11.5, -3.5, 9.5);
+                        headGrad.addColorStop(0, "#a3e635");
+                        headGrad.addColorStop(0.6, "#22c55e");
+                        headGrad.addColorStop(1, "#14532d");
+                        ctx.fillStyle = headGrad;
+                        ctx.strokeStyle = "#052e16";
+                        ctx.lineWidth = 1.8;
+                        ctx.beginPath();
+                        ctx.arc(11.5, -3.5, 8.2, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.stroke();
+
+                        ctx.fillStyle = "#f8fafc";
+                        ctx.strokeStyle = "#0f172a";
+                        ctx.lineWidth = 1.3;
+                        ctx.beginPath();
+                        ctx.arc(13.8, -4.6, 4.7, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.stroke();
+
+                        const irisGrad = ctx.createRadialGradient(14.5, -5.5, 0.5, 15.2, -4.4, 3.1);
+                        irisGrad.addColorStop(0, "#38bdf8");
+                        irisGrad.addColorStop(0.55, "#0f172a");
+                        irisGrad.addColorStop(1, "#020617");
+                        ctx.fillStyle = irisGrad;
+                        ctx.beginPath();
+                        ctx.arc(15.2, -4.4, 3.0, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        ctx.fillStyle = "#ffffff";
+                        ctx.beginPath();
+                        ctx.arc(14.2, -6.2, 1.5, 0, Math.PI * 2);
+                        ctx.arc(16.6, -3.3, 0.75, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        ctx.restore();
+                    });
+
+                    levelData.bouncers.forEach(b => {
+                        ctx.fillStyle = "#facc15";
+                        ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 6); ctx.fill();
+                        ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.stroke();
+                    });
+
+                    if (netMode !== "solo") {
+                        levelData.buttons.forEach(b => {
+                            ctx.fillStyle = b.color === "blue" ? "#38bdf8" : "#f472b6";
+                            const bh = b.pressed ? 6 : b.h;
+                            ctx.beginPath(); ctx.roundRect(b.x, b.y + (b.h - bh), b.w, bh, 4); ctx.fill();
+                        });
+                        levelData.gates.forEach(g => {
+                            if (g.open) return;
+                            ctx.fillStyle = g.color === "blue" ? "rgba(56,189,248,0.85)" : "rgba(244,114,182,0.85)";
+                            ctx.beginPath(); ctx.roundRect(g.x, g.y, g.w, g.h, 6); ctx.fill();
+                        });
+                    }
+
+                    const doors = netMode === "solo"
+                        ? [{ d: levelData.doors.p1, c: "#38bdf8", l: "💙" }]
+                        : [{ d: levelData.doors.p1, c: "#38bdf8", l: "💙" }, { d: levelData.doors.p2, c: "#f472b6", l: "💗" }];
+                    doors.forEach(item => {
+                        ctx.fillStyle = item.c; ctx.globalAlpha = 0.35;
+                        ctx.beginPath(); ctx.roundRect(item.d.x, item.d.y, item.d.w, item.d.h, 12); ctx.fill();
+                        ctx.globalAlpha = 1; ctx.strokeStyle = item.c; ctx.lineWidth = 3; ctx.stroke();
+                        ctx.font = "20px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+                        ctx.fillText(item.l, item.d.x + item.d.w / 2, item.d.y + item.d.h / 2 + 2);
+                    });
+
+                    levelData.gems.forEach(g => {
+                        if (g.collected) return;
+                        const gy = g.y + Math.sin(animTime * 3) * 3;
+                        if (g.type === "life") {
+                            ctx.fillStyle = "rgba(251, 113, 133, 0.28)";
+                            ctx.beginPath(); ctx.arc(g.x, gy, 13, 0, Math.PI * 2); ctx.fill();
+                            ctx.font = "18px sans-serif";
+                            ctx.textAlign = "center";
+                            ctx.textBaseline = "middle";
+                            ctx.fillText("❤️", g.x, gy + 1);
+                        } else {
+                            ctx.fillStyle = g.type === "p1" ? "#38bdf8" : (g.type === "p2" ? "#f472b6" : "#facc15");
+                            ctx.beginPath(); ctx.arc(g.x, gy, 9, 0, Math.PI * 2); ctx.fill();
+                            ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
+                        }
+                    });
+
+                    // Tali Ikatan Romantis yang selalu menghubungkan kedua pemain saat bermain berdua / online
+                    if (netMode !== "solo") {
+                        const x1 = p1.x + p1.w / 2, y1 = p1.y + p1.h * 0.56;
+                        const x2 = p2.x + p2.w / 2, y2 = p2.y + p2.h * 0.56;
+                        const dist = Math.hypot(x2 - x1, y2 - y1);
+                        const sag = Math.min(48, Math.max(8, (220 - dist) * 0.22));
+                        const mx = (x1 + x2) / 2;
+                        const my = (y1 + y2) / 2 + sag;
+
+                        ctx.save();
+                        const tetherGrad = ctx.createLinearGradient(x1, y1, x2, y2);
+                        tetherGrad.addColorStop(0, "rgba(56, 189, 248, 0.9)");
+                        tetherGrad.addColorStop(0.5, "rgba(253, 224, 71, 0.95)");
+                        tetherGrad.addColorStop(1, "rgba(244, 114, 182, 0.9)");
+
+                        // Cahaya lembut di sekitar tali
+                        ctx.strokeStyle = "rgba(244, 114, 182, 0.28)";
+                        ctx.lineWidth = 7;
+                        ctx.lineCap = "round";
+                        ctx.beginPath();
+                        ctx.moveTo(x1, y1);
+                        ctx.quadraticCurveTo(mx, my, x2, y2);
+                        ctx.stroke();
+
+                        // Tali utama bergradasi romantis
+                        ctx.strokeStyle = tetherGrad;
+                        ctx.lineWidth = 3;
+                        ctx.beginPath();
+                        ctx.moveTo(x1, y1);
+                        ctx.quadraticCurveTo(mx, my, x2, y2);
+                        ctx.stroke();
+
+                        // Simpul kecil di pinggang kedua karakter
+                        ctx.fillStyle = "#fde047";
+                        ctx.beginPath();
+                        ctx.arc(x1, y1, 3.2, 0, Math.PI * 2);
+                        ctx.arc(x2, y2, 3.2, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        // Ikon hati berdenyut di tengah tali
+                        const heartY = 0.25 * y1 + 0.5 * my + 0.25 * y2;
+                        const pulse = 1 + Math.sin(animTime * 4.5) * 0.14;
+                        ctx.translate(mx, heartY);
+                        ctx.scale(pulse, pulse);
+                        ctx.font = "13px sans-serif";
+                        ctx.textAlign = "center";
+                        ctx.textBaseline = "middle";
+                        ctx.fillText("💖", 0, 0);
+                        ctx.restore();
+                    }
+
+                    if (p1.invuln > 0 && Math.floor(p1.invuln / 5) % 2 === 1) {
+                        ctx.save();
+                        ctx.globalAlpha = 0.5;
+                        drawCharacterSprite(ctx, p1.x, p1.y, p1.w, p1.h, p1.outfit, p1.facing, p1.walkPhase, p1.onGround, Math.abs(p1.vx) > 0.2, p1Style, 1.05, false);
+                        ctx.restore();
+                    } else {
+                        drawCharacterSprite(ctx, p1.x, p1.y, p1.w, p1.h, p1.outfit, p1.facing, p1.walkPhase, p1.onGround, Math.abs(p1.vx) > 0.2, p1Style, 1.05, false);
+                    }
+                    const isOnline = (netMode === "host" || netMode === "guest");
+                    const p1Speaking = (netMode === "host") ? isMicOn : (netMode === "guest" ? p1MicActive : false);
+                    drawOverheadBadge(p1.x + p1.w / 2, p1.y, p1Name || "Awan", "#38bdf8", netMode === "host" || netMode === "solo", p1Speaking, isOnline);
+                    if (p1Emote.timer > 0) drawEmoteBubble(p1.x + p1.w / 2, p1.y, p1Emote.text);
+
+                    if (netMode !== "solo") {
+                        if (p2.invuln > 0 && Math.floor(p2.invuln / 5) % 2 === 1) {
+                            ctx.save();
+                            ctx.globalAlpha = 0.5;
+                            drawCharacterSprite(ctx, p2.x, p2.y, p2.w, p2.h, p2.outfit, p2.facing, p2.walkPhase, p2.onGround, Math.abs(p2.vx) > 0.2, p2Style, 1.05, true);
+                            ctx.restore();
+                        } else {
+                            drawCharacterSprite(ctx, p2.x, p2.y, p2.w, p2.h, p2.outfit, p2.facing, p2.walkPhase, p2.onGround, Math.abs(p2.vx) > 0.2, p2Style, 1.05, true);
+                        }
+                        const p2Speaking = (netMode === "guest") ? isMicOn : (netMode === "host" ? p2MicActive : false);
+                        drawOverheadBadge(p2.x + p2.w / 2, p2.y, p2Name || "Bintang", "#f472b6", netMode === "guest", p2Speaking, isOnline);
+                        if (p2Emote.timer > 0) drawEmoteBubble(p2.x + p2.w / 2, p2.y, p2Emote.text);
+
+                        // Pemain tambahan (Slot 3 - 5)
+                        extraPlayers.forEach(ep => {
+                            if (ep.invuln > 0 && Math.floor(ep.invuln / 5) % 2 === 1) {
+                                ctx.save();
+                                ctx.globalAlpha = 0.5;
+                                drawCharacterSprite(ctx, ep.x, ep.y, ep.w, ep.h, ep.outfit, ep.facing, ep.walkPhase, ep.onGround, Math.abs(ep.vx) > 0.2, ep.style, 1.05, ep.slot % 2 === 1);
+                                ctx.restore();
+                            } else {
+                                drawCharacterSprite(ctx, ep.x, ep.y, ep.w, ep.h, ep.outfit, ep.facing, ep.walkPhase, ep.onGround, Math.abs(ep.vx) > 0.2, ep.style, 1.05, ep.slot % 2 === 1);
+                            }
+                            drawOverheadBadge(ep.x + ep.w / 2, ep.y, ep.name || ("P" + (ep.slot + 1)), ep.outfit, mySlot === ep.slot, !!ep.micOn, isOnline);
+                            if (ep.emote && ep.emote.timer > 0) drawEmoteBubble(ep.x + ep.w / 2, ep.y, ep.emote.text);
+                        });
+                    }
+
+                    particles.forEach(pt => {
+                        ctx.globalAlpha = Math.max(0, pt.life);
+                        ctx.fillStyle = pt.color;
+                        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
+                    });
+                    ctx.globalAlpha = 1;
+                }
+
+                ctx.restore();
+                ctx.restore();
+            }
+
+            function loop() { update(); draw(); requestAnimationFrame(loop); }
+            function resizeCanvas() {
+                const dpr = window.devicePixelRatio || 1;
+                canvas.width = window.innerWidth * dpr;
+                canvas.height = window.innerHeight * dpr;
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                scale = Math.min(window.innerWidth / VIEW_W, window.innerHeight / WORLD_H);
+                offsetX = (window.innerWidth - VIEW_W * scale) / 2;
+                offsetY = (window.innerHeight - WORLD_H * scale) / 2;
+            }
+            window.addEventListener("resize", resizeCanvas);
+            window.addEventListener("orientationchange", function () {
+                setTimeout(resizeCanvas, 150);
+            });
+
+            function setMabarInput(action, val) {
+                if (netMode === "guest") {
+                    if (action === "left") keys.p2Left = val;
+                    else if (action === "right") keys.p2Right = val;
+                    else if (action === "jump") keys.p2Jump = val;
+                } else {
+                    if (action === "left") keys.p1Left = val;
+                    else if (action === "right") keys.p1Right = val;
+                    else if (action === "jump") keys.p1Jump = val;
+                }
+            }
+
+            function bindTouch(id, onDown, onUp) {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const down = function (e) {
+                    if (e && e.cancelable) e.preventDefault();
+                    sfx.init();
+                    el.classList.add("pressed");
+                    onDown();
+                };
+                const up = function (e) {
+                    if (e && e.cancelable) e.preventDefault();
+                    el.classList.remove("pressed");
+                    onUp();
+                };
+                el.addEventListener("pointerdown", down);
+                el.addEventListener("pointerup", up);
+                el.addEventListener("pointercancel", up);
+                el.addEventListener("pointerleave", up);
+            }
+
+            bindTouch("m-left", () => setMabarInput("left", true), () => setMabarInput("left", false));
+            bindTouch("m-right", () => setMabarInput("right", true), () => setMabarInput("right", false));
+            bindTouch("m-jump", () => setMabarInput("jump", true), () => setMabarInput("jump", false));
+            bindTouch("t-p1-left", () => keys.p1Left = true, () => keys.p1Left = false);
+            bindTouch("t-p1-right", () => keys.p1Right = true, () => keys.p1Right = false);
+            bindTouch("t-p1-jump", () => keys.p1Jump = true, () => keys.p1Jump = false);
+            bindTouch("t-p2-left", () => keys.p2Left = true, () => keys.p2Left = false);
+            bindTouch("t-p2-right", () => keys.p2Right = true, () => keys.p2Right = false);
+            bindTouch("t-p2-jump", () => keys.p2Jump = true, () => keys.p2Jump = false);
+            // Emote toggle & buttons (Pojok kanan atas)
+            const emoteToggleBtn = document.getElementById("btn-emote-toggle");
+            const emoteListEl = document.getElementById("emote-list");
+            if (emoteToggleBtn && emoteListEl) {
+                emoteToggleBtn.addEventListener("click", () => {
+                    sfx.init();
+                    emoteListEl.classList.toggle("hidden");
+                });
+            }
+            document.querySelectorAll(".emote-btn").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    const emoji = btn.getAttribute("data-emote");
+                    if (!emoji) return;
+                    sfx.init();
+                    if (netMode === "guest") {
+                        triggerEmote(2, emoji);
+                        sendNet({ type: "emote", emoji });
+                    } else if (netMode === "host") {
+                        triggerEmote(1, emoji);
+                        sendNet({ type: "emote", emoji });
+                    }
+                    if (emoteListEl) emoteListEl.classList.add("hidden");
+                });
+            });
+
+            function syncStyleUI() {
+                document.querySelectorAll("[data-hair-style]").forEach(btn => {
+                    btn.classList.toggle("active", btn.getAttribute("data-hair-style") === myStyle.hairStyle);
+                });
+                document.querySelectorAll("[data-hair-color]").forEach(btn => {
+                    btn.classList.toggle("active", btn.getAttribute("data-hair-color") === myStyle.hairColor);
+                });
+                document.querySelectorAll("[data-skin-color]").forEach(btn => {
+                    btn.classList.toggle("active", btn.getAttribute("data-skin-color") === myStyle.skinColor);
+                });
+                renderPreviewCharacter();
+            }
+            document.querySelectorAll("[data-hair-style]").forEach(btn => {
+                btn.addEventListener("click", () => { myStyle.hairStyle = btn.getAttribute("data-hair-style"); saveMyStyle(); syncStyleUI(); });
+            });
+            document.querySelectorAll("[data-hair-color]").forEach(btn => {
+                btn.addEventListener("click", () => { myStyle.hairColor = btn.getAttribute("data-hair-color"); saveMyStyle(); syncStyleUI(); });
+            });
+            document.querySelectorAll("[data-skin-color]").forEach(btn => {
+                btn.addEventListener("click", () => { myStyle.skinColor = btn.getAttribute("data-skin-color"); saveMyStyle(); syncStyleUI(); });
+            });
+            document.getElementById("btn-start-local").addEventListener("click", () => {
+                cleanupPeer();
+                netMode = "local";
+                p1Name = getSavedName() || "Awan";
+                p2Name = "Bintang";
+                p1Style = { hairStyle: "spiky", hairColor: "#facc15", skinColor: "#ffe4c4" };
+                p2Style = { hairStyle: "twintails", hairColor: "#f472b6", skinColor: "#ffe4c4" };
+                startGame(currentLevelIdx);
+            });
+            document.getElementById("btn-start-solo").addEventListener("click", () => {
+                cleanupPeer(); netMode = "solo"; p1Name = getSavedName() || "Awan";
+                p1Style = Object.assign({}, myStyle);
+                startGame(currentLevelIdx);
+            });
+            document.getElementById("btn-open-online").addEventListener("click", () => {
+                const ni = document.getElementById("player-name-input");
+                if (ni && !ni.value) ni.value = getSavedName();
+                syncStyleUI();
+                document.getElementById("online-panel").classList.remove("hidden");
+            });
+            document.getElementById("btn-close-online").addEventListener("click", () => {
+                document.getElementById("online-panel").classList.add("hidden");
+            });
+            document.getElementById("btn-menu").addEventListener("click", () => {
+                gameState = "menu"; clearKeys();
+                document.getElementById("hud").classList.add("hidden");
+                document.getElementById("touch-controls-mabar").classList.add("hidden");
+                document.getElementById("touch-controls-local").classList.add("hidden");
+                document.getElementById("emote-bar").classList.add("hidden");
+                document.getElementById("btn-use-rope").classList.add("hidden");
+                document.getElementById("win-overlay").classList.add("hidden");
+                document.getElementById("menu-overlay").classList.remove("hidden");
+            });
+            document.getElementById("btn-mute").addEventListener("click", function () {
+                sfx.muted = !sfx.muted;
+                this.textContent = sfx.muted ? "🔇" : "🔊";
+            });
+            document.getElementById("btn-mic").addEventListener("click", function () {
+                toggleMicrophone();
+            });
+            document.getElementById("btn-restart").addEventListener("click", () => {
+                if (netMode === "guest") sendNet({ type: "restart" }); else startGame(currentLevelIdx);
+            });
+            document.getElementById("btn-win-restart").addEventListener("click", () => {
+                if (netMode === "guest") sendNet({ type: "restart" }); else startGame(currentLevelIdx);
+            });
+            document.getElementById("btn-next-level").addEventListener("click", () => {
+                if (netMode === "guest") sendNet({ type: "nextLevel" }); else startGame((currentLevelIdx + 1) % TOTAL_LEVELS);
+            });
+
+            document.getElementById("btn-use-rope").addEventListener("click", () => {
+                sfx.init();
+                if (netMode === "guest") sendNet({ type: "dropRope" });
+                else if (netMode === "host") triggerRopeDrop(1);
+                else if (netMode === "local") {
+                    if (p1.hasRope) triggerRopeDrop(1);
+                    else if (p2.hasRope) triggerRopeDrop(2);
+                }
+            });
+
+            document.getElementById("btn-host-room").addEventListener("click", () => {
+                if (typeof Peer === "undefined") { setOnlineStatus("PeerJS gagal dimuat. Cek internet."); return; }
+                const ni = document.getElementById("player-name-input");
+                const name = saveName(ni.value);
+                if (!name) { setOnlineStatus("Isi nama karakter dulu ya! ✏️"); ni.focus(); return; }
+                p1Name = name; p1Style = Object.assign({}, myStyle);
+                cleanupPeer(); netMode = "host"; mySlot = 0;
+                const code = genRoomCode();
+                setOnlineStatus("Membuat kamar " + code + "...");
+                peer = new Peer(code);
+                setupIncomingCallHandler();
+                peer.on("open", id => {
+                    document.getElementById("host-code-box").classList.remove("hidden");
+                    document.getElementById("host-code-input").value = id;
+                    setOnlineStatus("Kamar siap! Undang pasangan atau teman (2–5 pemain).");
+                    broadcastLobby();
+                });
+                peer.on("connection", inc => {
+                    if (hostConns.length >= MAX_ROOM_PLAYERS - 1) {
+                        inc.on("open", () => {
+                            try { inc.send({ type: "full" }); } catch (e) {}
+                            setTimeout(() => { try { inc.close(); } catch (e) {} }, 250);
+                        });
+                        return;
+                    }
+                    const usedSlots = hostConns.map(e => e.slot);
+                    let nextSlot = 1;
+                    while (usedSlots.includes(nextSlot) && nextSlot < MAX_ROOM_PLAYERS) nextSlot++;
+                    const entry = {
+                        conn: inc, slot: nextSlot, name: "P" + (nextSlot + 1),
+                        style: Object.assign({}, myStyle), left: false, right: false, jump: false, micOn: false
+                    };
+                    hostConns.push(entry);
+                    setupConnectionHandlers(inc, nextSlot);
+                    inc.on("open", () => {
+                        try { inc.send({ type: "welcome", slot: nextSlot }); } catch (e) {}
+                        broadcastLobby();
+                        setOnlineStatus("Pemain " + (nextSlot + 1) + " bergabung! Total: " + (hostConns.length + 1) + "/5");
+                    });
+                });
+                peer.on("error", () => setOnlineStatus("Gagal membuat kamar. Coba lagi."));
+            });
+            document.getElementById("btn-host-start").addEventListener("click", () => {
+                if (netMode !== "host") return;
+                const totalPlayers = hostConns.length + 1;
+                if (totalPlayers < MIN_ROOM_PLAYERS) {
+                    setOnlineStatus("Minimal 2 pemain untuk memulai game! (Saat ini " + totalPlayers + "/5)");
+                    return;
+                }
+                sendNet({ type: "start", levelIdx: currentLevelIdx, p1Name, p2Name, p1Style, p2Style });
+                startGame(currentLevelIdx);
+            });
+            document.getElementById("btn-copy-code").addEventListener("click", () => {
+                const inp = document.getElementById("host-code-input");
+                inp.select(); inp.setSelectionRange(0, 99999);
+                try { document.execCommand("copy"); setOnlineStatus("Kode berhasil disalin!"); } catch (e) {}
+            });
+            document.getElementById("btn-invite-share").addEventListener("click", () => {
+                inviteFriend("");
+            });
+            document.getElementById("btn-add-friend").addEventListener("click", () => {
+                const inp = document.getElementById("friend-name-input");
+                const name = (inp.value || "").trim().slice(0, 14);
+                if (!name) { setOnlineStatus("Tulis nama teman dulu ya! ✏️"); inp.focus(); return; }
+                if (!friendsList.some(f => f.name.toLowerCase() === name.toLowerCase())) {
+                    friendsList.push({ name: name, addedAt: Date.now() });
+                    saveFriends();
+                    renderFriendsList();
+                    setOnlineStatus(name + " ditambahkan ke daftar teman! 👥");
+                } else {
+                    setOnlineStatus(name + " sudah ada di daftar teman.");
+                }
+                inp.value = "";
+            });
+            document.getElementById("btn-join-room").addEventListener("click", () => {
+                if (typeof Peer === "undefined") { setOnlineStatus("PeerJS gagal dimuat. Cek internet."); return; }
+                const ni = document.getElementById("player-name-input");
+                const name = saveName(ni.value);
+                if (!name) { setOnlineStatus("Isi nama karakter dulu ya! ✏️"); ni.focus(); return; }
+                const code = document.getElementById("join-code-input").value.trim().toUpperCase();
+                if (!code) { setOnlineStatus("Masukkan kode kamar dulu."); return; }
+                p2Name = name; p2Style = Object.assign({}, myStyle);
+                cleanupPeer(); netMode = "guest";
+                setOnlineStatus("Menghubungkan ke " + code + "...");
+                peer = new Peer();
+                setupIncomingCallHandler();
+                peer.on("open", () => {
+                    const c = peer.connect(code);
+                    setupConnectionHandlers(c);
+                    c.on("open", () => {
+                        sendNet({ type: "hello", name: p2Name, style: p2Style });
+                        setOnlineStatus("Terhubung! Menunggu Host memulai...");
+                    });
+                    c.on("error", () => setOnlineStatus("Gagal terhubung ke " + code + "."));
+                });
+                peer.on("error", () => setOnlineStatus("Kode tidak ditemukan / offline."));
+            });
+
+            const lvModal = document.getElementById("level-picker-modal");
+            const lvInput = document.getElementById("level-jump-input");
+            function openLvPicker() {
+                lvInput.value = String(currentLevelIdx + 1);
+                saveProgress(currentLevelIdx + 1);
+                lvModal.classList.remove("hidden");
+            }
+            document.getElementById("btn-hud-level-picker").addEventListener("click", openLvPicker);
+            document.getElementById("btn-menu-level-picker").addEventListener("click", openLvPicker);
+            document.getElementById("btn-close-level-picker").addEventListener("click", () => lvModal.classList.add("hidden"));
+            document.getElementById("btn-jump-level").addEventListener("click", () => {
+                const n = Math.max(1, Math.min(TOTAL_LEVELS, parseInt(lvInput.value, 10) || 1));
+                lvModal.classList.add("hidden");
+                if (gameState === "menu") loadLevel(n - 1);
+                else startGame(n - 1);
+            });
+            document.querySelectorAll(".quick-lv-btn").forEach(btn => {
+                btn.addEventListener("click", () => { lvInput.value = btn.getAttribute("data-quick-lv"); });
+            });
+
+            document.getElementById("btn-install-pwa").addEventListener("click", () => {
+                if (typeof window.triggerInstall === "function") {
+                    window.triggerInstall();
+                } else {
+                    document.getElementById("install-modal").classList.remove("hidden");
+                }
+            });
+            document.getElementById("btn-close-install-modal").addEventListener("click", () => {
+                document.getElementById("install-modal").classList.add("hidden");
+            });
+            document.getElementById("btn-force-landscape").addEventListener("click", () => {
+                window.enterLandscapeFullscreen();
+            });
+
+            window.addEventListener("keydown", e => {
+                if (e.code === "ArrowLeft" || e.code === "ArrowRight" || e.code === "ArrowUp" || e.code === "Space") {
+                    e.preventDefault();
+                }
+                sfx.init();
+                if (netMode === "guest") {
+                    if (e.code === "ArrowLeft" || e.code === "KeyA") keys.p2Left = true;
+                    if (e.code === "ArrowRight" || e.code === "KeyD") keys.p2Right = true;
+                    if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") keys.p2Jump = true;
+                    if (e.code === "KeyR" || e.code === "KeyE") sendNet({ type: "dropRope" });
+                } else if (netMode === "host" || netMode === "solo") {
+                    if (e.code === "ArrowLeft" || e.code === "KeyA") keys.p1Left = true;
+                    if (e.code === "ArrowRight" || e.code === "KeyD") keys.p1Right = true;
+                    if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") keys.p1Jump = true;
+                    if (netMode === "host" && (e.code === "KeyR" || e.code === "KeyE")) triggerRopeDrop(1);
+                } else {
+                    if (e.code === "ArrowLeft") keys.p1Left = true;
+                    if (e.code === "ArrowRight") keys.p1Right = true;
+                    if (e.code === "ArrowUp") keys.p1Jump = true;
+                    if (e.code === "KeyA") keys.p2Left = true;
+                    if (e.code === "KeyD") keys.p2Right = true;
+                    if (e.code === "KeyW") keys.p2Jump = true;
+                    if (e.code === "KeyR" || e.code === "KeyE") {
+                        if (p1.hasRope) triggerRopeDrop(1);
+                        else if (p2.hasRope) triggerRopeDrop(2);
+                    }
+                }
+            });
+            window.addEventListener("keyup", e => {
+                if (netMode === "guest") {
+                    if (e.code === "ArrowLeft" || e.code === "KeyA") keys.p2Left = false;
+                    if (e.code === "ArrowRight" || e.code === "KeyD") keys.p2Right = false;
+                    if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") keys.p2Jump = false;
+                } else if (netMode === "host" || netMode === "solo") {
+                    if (e.code === "ArrowLeft" || e.code === "KeyA") keys.p1Left = false;
+                    if (e.code === "ArrowRight" || e.code === "KeyD") keys.p1Right = false;
+                    if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") keys.p1Jump = false;
+                } else {
+                    if (e.code === "ArrowLeft") keys.p1Left = false;
+                    if (e.code === "ArrowRight") keys.p1Right = false;
+                    if (e.code === "ArrowUp") keys.p1Jump = false;
+                    if (e.code === "KeyA") keys.p2Left = false;
+                    if (e.code === "KeyD") keys.p2Right = false;
+                    if (e.code === "KeyW") keys.p2Jump = false;
+                }
+            });
+
+            // Buka kunci AudioContext pada sentuhan pertama di HP/Android/iOS
+            window.addEventListener("pointerdown", () => sfx.init(), { once: true });
+            window.addEventListener("touchstart", () => sfx.init(), { once: true, passive: true });
+
+            window.addEventListener("load", () => {
+                saveProgress(highestLevelReached);
+                loadLevel(0);
+                syncStyleUI();
+                renderFriendsList();
+                resizeCanvas();
+                loop();
+
+                // Otomatis isi kode kamar jika dibuka lewat link undangan (?room=DH-XXXX)
+                try {
+                    const params = new URLSearchParams(window.location.search);
+                    const roomFromUrl = (params.get("room") || "").trim().toUpperCase();
+                    if (roomFromUrl) {
+                        const ni = document.getElementById("player-name-input");
+                        if (ni && !ni.value) ni.value = getSavedName();
+                        document.getElementById("join-code-input").value = roomFromUrl;
+                        document.getElementById("online-panel").classList.remove("hidden");
+                        setOnlineStatus("Diundang ke kamar " + roomFromUrl + "! Isi namamu lalu klik Gabung & Main.");
+                    }
+                } catch (e) {}
+            });
+        })();
+    </script>
+</body>
+</html>
